@@ -127,7 +127,7 @@ INTENT_PATTERNS = {
     ],
     Intent.FILTER: [
         r"\b(filter|where|only|exclude|remove|keep)\b",
-        r"\b(greater|less|equal|between|contains?|starts?|ends?)\b",
+        r"\b(greater|less|equal|contains?|starts?|ends?)\b",
         r"\brows? where\b",
     ],
     Intent.TRANSFORM: [
@@ -150,15 +150,17 @@ INTENT_PATTERNS = {
         r"\b(what will|what would|future|next)\b",
     ],
     Intent.ENRICH_DATA: [
-        r"\b(enrich|augment|add|fetch|get|pull)\b.*\b(data|external|api)\b",
+        r"\b(enrich|augment|add|fetch|fetching|get|getting|pull|pulling|retrieve|retrieving|download|downloading|find)\b.*\b(data|external|api|fred|census|world bank|info|dataset|tools?)\b",
         r"\b(join|merge|combine)\b.*\b(with|from)\b.*\b(external|api|source)\b",
+        r"\b(fetch|fetching|get|getting|pull|pulling|retrieve|retrieving|find)\b.*\b(between|relationship)\b", 
+        r"\b(fetch|fetching|retrieve|retrieving|download|downloading)\b", 
     ],
     Intent.EXPORT: [
         r"\b(export|save|download|generate)\b.*\b(csv|excel|pdf|report)\b",
         r"\b(create|make)\b.*\b(report|document)\b",
     ],
     Intent.COMPARE: [
-        r"\b(compare|difference|vs|versus|between)\b",
+        r"\b(compare|difference|vs|versus)\b", # Removed "between" from pure compare/filter if fetch is present
         r"\b(which|what)\b.*\b(better|worse|higher|lower)\b",
     ],
 }
@@ -347,6 +349,21 @@ def _build_modeling_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
     ]
 
 
+def _build_enrich_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+    """Build plan for fetching external data via API."""
+    return [
+        PlanStep(
+            step_id="step_1",
+            action="api_fetch",
+            tool="api_fetch",
+            inputs={
+                "query": "__context.query__",
+            },
+            expected_output="Fetched DataFrame from external API",
+        )
+    ]
+
+
 PLAN_BUILDERS = {
     Intent.DESCRIBE_DATA: _build_describe_plan,
     Intent.VISUALIZE: _build_visualize_plan,
@@ -357,7 +374,7 @@ PLAN_BUILDERS = {
     Intent.MODEL_PREDICT: _build_modeling_plan,
     Intent.COMPARE: _build_modeling_plan,
     Intent.EXPORT: _build_modeling_plan,
-    Intent.ENRICH_DATA: _build_modeling_plan,
+    Intent.ENRICH_DATA: _build_enrich_plan,
 }
 
 
@@ -449,6 +466,7 @@ class CascadePlanner:
         from orchestration.tool_registry import invoke_tool
         
         context = context or {}
+        context["query"] = plan.query
         plan.status = PlanStatus.RUNNING
         start_time = datetime.now()
         
@@ -570,6 +588,8 @@ class CascadePlanner:
                     resolved[key] = context.get("df")
                 elif value == "__context.target__":
                     resolved[key] = context.get("target_col")
+                elif value == "__context.query__":
+                    resolved[key] = context.get("query")
                 elif value.startswith("__step."):
                     # Reference to previous step output
                     ref_step = value.replace("__step.", "").replace("__", "")

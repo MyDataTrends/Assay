@@ -594,7 +594,8 @@ with analyze_tab:
                                     status.update(label="Cascade execution complete", state="complete", expanded=False)
                                     output = cascade_result.get("output", "Task completed.")
                                     # Fallback if no output
-                                    if not output: output = "I've processed your request using the Cascade Planner."
+                                    if output is None or (isinstance(output, str) and not output):
+                                        output = "I've processed your request using the Cascade Planner."
                                     
                                     if isinstance(output, str):
                                         st.markdown(output)
