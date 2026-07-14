@@ -104,6 +104,10 @@ python -m agents run engineer
 pytest tests/ -v
 pytest tests/test_health.py -v  # Quick sanity check
 
+# Run planner eval harness (deterministic, isolated; report in evals/results/)
+python -m evals
+python -m evals --list          # show golden query ids
+
 # Setup public data
 python -m catalog.public_data_sources setup
 python -m catalog.public_data_sources rebuild
@@ -116,6 +120,6 @@ python -m examples.full_demo
 
 1. Repo hygiene — keep generated artifacts, scratch scripts, and logs out of version control
 2. Consolidate on `ui/dashboard_v2.py` as the single dashboard (v1 retired to `legacy/`)
-3. Planner eval harness (`eval/`) — golden query set run end-to-end against CascadePlanner; drive deterministic success rate up before adding features
+3. Planner eval harness (`evals/`) — golden query set run end-to-end against CascadePlanner (`python -m evals`); drive the deterministic pass rate up before adding features
 4. Self-contained HTML report export from analysis results
 5. Explicitly deprioritized for now: new agents, Stripe/billing, marketing/launch work

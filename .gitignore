@@ -87,6 +87,9 @@ models/
 # === User Data ===
 User_Data/
 
+# === Eval Harness ===
+evals/results/
+
 # === Test Outputs & Caches ===
 test_err.txt
 tests_output.txt
