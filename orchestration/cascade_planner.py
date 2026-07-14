@@ -118,6 +118,7 @@ INTENT_PATTERNS = {
         r"\b(describe|profile|overview|summary|summarize|info|about|tell me about|show me|what is)\b.*\b(data|dataset|table|columns?|rows?)\b",
         r"\b(data|dataset)\b.*\b(look like|structure|shape|size)\b",
         r"\bhow many\b.*\b(rows?|columns?|records?)\b",
+        r"\b(which|what|how many)\b.*\b(columns?|rows?|fields?|variables?)\b.*\b(missing|null|nan|empty|unique)\b",
         r"\b(column|field)s?\b.*\b(types?|names?)\b",
     ],
     Intent.VISUALIZE: [
@@ -129,12 +130,14 @@ INTENT_PATTERNS = {
         r"\b(filter|where|only|exclude|remove|keep)\b",
         r"\b(greater|less|equal|contains?|starts?|ends?)\b",
         r"\brows? where\b",
+        r"\b\w+\s*(>=|<=|==|!=|>|<)\s*-?\d",
     ],
     Intent.TRANSFORM: [
         r"\b(transform|clean|preprocess|prepare|modify|change|convert|rename|add|create)\b.*\b(column|data|field)\b",
         r"\b(fill|handle|impute)\b",
         r"\b(missing|null|na|nan)\b",
         r"\b(normalize|scale|encode|one.?hot)\b",
+        r"\b(sort|order|arrange|rank)\b.*\b(by|ascending|descending|asc|desc)\b",
     ],
     Intent.AGGREGATE: [
         r"\b(group|aggregate|sum|count|average|avg|total|by)\b",
@@ -179,15 +182,19 @@ def classify_intent(query: str) -> tuple[Intent, float]:
     best_score = 0.0
     
     for intent, patterns in INTENT_PATTERNS.items():
-        for pattern in patterns:
-            if re.search(pattern, query_lower, re.IGNORECASE):
-                # Score based on pattern specificity
-                specificity = len(pattern) / 100  # Longer patterns = more specific
-                score = 0.7 + min(specificity, 0.25)  # Base 0.7, max 0.95
-                
-                if score > best_score:
-                    best_score = score
-                    best_intent = intent
+        matched = [p for p in patterns if re.search(p, query_lower, re.IGNORECASE)]
+        if not matched:
+            continue
+        # Score based on pattern specificity
+        specificity = max(len(p) for p in matched) / 100  # Longer patterns = more specific
+        score = 0.7 + min(specificity, 0.25)  # Base 0.7, max 0.95
+        # Corroboration bonus: several distinct patterns agreeing on one
+        # intent outranks a single long pattern from another intent.
+        score = min(score + 0.02 * (len(matched) - 1), 0.99)
+
+        if score > best_score:
+            best_score = score
+            best_intent = intent
     
     logger.debug(f"Classified intent: {best_intent.value} (confidence: {best_score:.2f})")
     
@@ -850,24 +857,51 @@ JSON RESPONSE:"""
         
         return {"column": target_col, "operator": operator, "value": value}
 
+    def _infer_transform_ops(self, query: str, df: Any) -> List[Dict[str, Any]]:
+        """Deterministically infer common transform operations from the query."""
+        q = query.lower()
+        columns = list(df.columns) if hasattr(df, "columns") else []
+        mentioned = [c for c in sorted(columns, key=len, reverse=True)
+                     if str(c).lower() in q]
+
+        if re.search(r"\b(sort|order|arrange|rank)\b", q) and mentioned:
+            ascending = not re.search(r"\b(desc|descending|highest|largest)\b", q)
+            return [{"operation": "sort",
+                     "params": {"by": [mentioned[0]], "ascending": ascending}}]
+
+        if re.search(r"\b(fill|impute|handle)\b", q) and re.search(r"\b(missing|null|na|nan)\b", q):
+            strategy = "median" if "median" in q else "mode" if "mode" in q else "mean"
+            params: Dict[str, Any] = {"strategy": strategy}
+            if mentioned:
+                params["columns"] = mentioned
+            return [{"operation": "fill_missing", "params": params}]
+
+        return []
+
     def _generate_transform_ops(self, query: str, df: Any) -> List[Dict[str, Any]]:
-        """Generate transform operations list using LLM."""
+        """Generate transform operations list: deterministic first, LLM fallback."""
+        ops = self._infer_transform_ops(query, df)
+        if ops:
+            return ops
+
         try:
             from llm_manager.llm_interface import get_llm_completion
             import json
-            
+
             cols_info = list(df.columns) if hasattr(df, "columns") else "unknown"
-            
+
+            # Operation names below must match _handle_pandas_transform
+            # in orchestration/tool_registry.py.
             prompt = f"""Generate a list of pandas data transformation operations for this query.
 Query: "{query}"
 Columns: {cols_info}
 
 Supported operations:
-- fill_missing (params: strategy="mean"|"median"|"mode"|"custom", value=?)
-- drop_columns (params: columns=[list])
-- rename_columns (params: mapping={{old: new}})
-- filter_rows (params: condition="query string")
-- sort_values (params: by=col, ascending=True/False)
+- fill_missing (params: strategy="mean"|"median"|"mode", columns=[list, optional])
+- select (params: columns=[list])
+- filter (params: column=?, operator=?, value=?)
+- sort (params: by=[list], ascending=True/False)
+- group_by (params: group_cols=[list], agg_dict={{col: agg}})
 
 Return ONLY a valid JSON list of operations.
 Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
