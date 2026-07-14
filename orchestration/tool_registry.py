@@ -276,6 +276,31 @@ def _handle_custom_python(df: pd.DataFrame, query: str, context: str = "", **kwa
         return {"error": error, "code_generated": code}
 
 
+def _handle_api_fetch(query: str, **kwargs) -> Dict[str, Any]:
+    """Fetch external data autonomously using the APIDiscoveryAgent."""
+    try:
+        from mcp_server.discovery_agent import APIDiscoveryAgent
+        
+        agent = APIDiscoveryAgent()
+        result = agent.one_click_fetch(query)
+        
+        if result.success and result.data is not None:
+            import pandas as pd
+            if not isinstance(result.data, pd.DataFrame):
+                df = pd.DataFrame(result.data)
+            else:
+                df = result.data
+            return {"df": df, "api_name": result.api_name}
+        elif result.needs_auth:
+             return {"error": f"Authentication required for {result.api_name}. Status: {result.status}"}
+        else:
+             return {"error": f"Failed to fetch data: {result.status}"}
+    except ImportError:
+        return {"error": "discovery_agent not available"}
+    except Exception as e:
+        return {"error": str(e)}
+
+
 # =============================================================================
 # Tool Registry
 # =============================================================================
@@ -398,6 +423,17 @@ TOOL_REGISTRY: Dict[str, Tool] = {
         output_schema={"result": {"type": "any"}, "code_generated": {"type": "str"}, "error": {"type": "str"}},
         handler=_handle_custom_python,
         requires_llm=True,
+    ),
+    "api_fetch": Tool(
+        name="api_fetch",
+        description="Autonomously discover and fetch external data from public APIs",
+        category=ToolCategory.MODELING, # Mapping to modeling category since it's an advanced operation
+        granularity=ToolGranularity.COARSE,
+        input_schema={
+            "query": {"type": "str", "required": True},
+        },
+        output_schema={"df": {"type": "dataframe"}, "error": {"type": "str"}},
+        handler=_handle_api_fetch,
     ),
     
     # Visualization
