@@ -4,7 +4,7 @@
 
 Assay is a **local-first, AI-powered autonomous data analyst** (~47K lines of Python, ~220 source files). Users upload CSVs and get automated cleaning, profiling, modeling, visualization, and insights — zero configuration. It runs as a Streamlit dashboard, FastAPI backend, CLI, and MCP server.
 
-**Business context**: The owner is a solo founder (former Lowe's business analytics consultant) building toward either an open-source SaaS (free local tier + paid cloud tier) or a technology asset sale. The priority is making the system as autonomous as possible — the agent layer should handle routine operations so the founder only makes strategic decisions.
+**Business context**: The owner (a former Lowe's business analytics consultant, now working in data at PetScreening) maintains Assay as a long-horizon personal project. There is no launch deadline or growth pressure — the goal is craftsmanship: get the codebase into a genuinely good state and improve it deliberately over time. Prefer reliability, consolidation, and measurability over new subsystems or agents.
 
 ## Architecture (Three Layers)
 
@@ -114,8 +114,8 @@ python -m examples.full_demo
 
 ## Current Priorities
 
-1. Build Marketing Agent, Support Agent, Telemetry Agent (follow BaseAgent pattern)
-2. Clean repo for public GitHub launch (remove hardcoded paths, verify Docker works, write tutorials)
-3. Add Stripe billing module (extend `utils/usage_tracker.py`)
-4. Landing page / docs site
-5. Launch on Hacker News + Reddit
+1. Repo hygiene — keep generated artifacts, scratch scripts, and logs out of version control
+2. Consolidate on `ui/dashboard_v2.py` as the single dashboard (v1 retired to `legacy/`)
+3. Planner eval harness (`eval/`) — golden query set run end-to-end against CascadePlanner; drive deterministic success rate up before adding features
+4. Self-contained HTML report export from analysis results
+5. Explicitly deprioritized for now: new agents, Stripe/billing, marketing/launch work

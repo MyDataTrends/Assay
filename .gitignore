@@ -21,8 +21,7 @@ app_debug.log
 
 # === Local data & outputs ===
 local_data/
-output_files/*.json
-output_files/*.csv
+output_files/
 
 # === Models & large files ===
 adm/llm_backends/local_model/*.gguf
