@@ -5,6 +5,7 @@ Provides professional-looking, interactive analysis reports that users can downl
 and share. Embeds Plotly.js for interactive visualizations.
 """
 
+import html as _html
 import io
 import json
 import uuid
@@ -14,6 +15,19 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 import plotly.io as pio
+
+
+def _plotlyjs_tag(figures: Optional[List[Any]]) -> str:
+    """Return a script tag for Plotly.js — inlined so the report is fully
+    self-contained (works offline, as an email attachment, etc.). Falls
+    back to the CDN only if the local bundle can't be loaded."""
+    if not figures:
+        return ""
+    try:
+        from plotly.offline import get_plotlyjs
+        return f"<script>{get_plotlyjs()}</script>"
+    except Exception:
+        return '<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>'
 
 def _generate_html_styles() -> str:
     """Generate CSS styles for the HTML report."""
@@ -221,6 +235,121 @@ def generate_figures_html(figures: List[Any]) -> str:
     return html
 
 
+def _analysis_score(result: Dict[str, Any]) -> Optional[float]:
+    metrics = result.get("metrics") or {}
+    return metrics.get("score") or metrics.get("accuracy") or metrics.get("r2")
+
+
+def _build_key_findings(df: pd.DataFrame, result: Dict[str, Any]) -> List[str]:
+    """Plain-language findings derived from the data and analysis result."""
+    findings = [
+        f"Dataset size: {len(df):,} records across {len(df.columns)} variables."
+    ]
+
+    missing_pct = (df.isna().sum().sum() / df.size) * 100 if df.size else 0.0
+    if missing_pct > 0:
+        findings.append(
+            f"Data quality: {missing_pct:.1f}% missing values — consider cleaning for better results."
+        )
+    else:
+        findings.append("Data quality: no missing values detected.")
+
+    reasoning = (result.get("modeling_decision") or {}).get("reasoning")
+    if reasoning:
+        findings.append(f"Analysis choice: {reasoning}")
+
+    score = _analysis_score(result)
+    if score is not None:
+        display = f"{score:.1%}" if score <= 1 else f"{score:.2f}"
+        if score > 0.8:
+            findings.append(f"Strong performance: model scored {display}.")
+        elif score > 0.6:
+            findings.append(f"Good performance: model scored {display}.")
+        else:
+            findings.append(
+                f"Room for improvement: model scored {display} — consider more features or data."
+            )
+
+    cat_cols = df.select_dtypes(include=["object"]).columns
+    num_cols = df.select_dtypes(include=["number"]).columns
+    if len(cat_cols):
+        findings.append(f"{len(cat_cols)} categorical columns available for grouping.")
+    if len(num_cols):
+        findings.append(f"{len(num_cols)} numeric columns suitable for statistical analysis.")
+    return findings
+
+
+def _build_recommendations(df: pd.DataFrame, result: Dict[str, Any]) -> List[str]:
+    recs = []
+    if result.get("needs_role_review"):
+        recs.append("Review how column roles were interpreted before trusting the model.")
+    missing_pct = (df.isna().sum().sum() / df.size) * 100 if df.size else 0.0
+    if missing_pct > 10:
+        recs.append("High missing-value percentage — consider imputation or dropping incomplete records.")
+    score = _analysis_score(result)
+    if score is None or score < 0.6:
+        recs.append("Model performance could improve with additional relevant data columns.")
+    if len(df) < 1000:
+        recs.append("Small dataset — more records typically improve model accuracy.")
+    if not recs:
+        recs.append("Analysis completed cleanly. Explore the visualizations for insights.")
+    return recs
+
+
+def generate_results_html(df: pd.DataFrame, result: Optional[Dict[str, Any]]) -> str:
+    """Executive summary, key findings, metrics, and recommendations."""
+    if not result:
+        return ""
+
+    analysis_type = _html.escape(str(result.get("analysis_type", "descriptive")).title())
+    score = _analysis_score(result)
+    score_display = (
+        f"{score:.1%}" if score is not None and score <= 1
+        else (f"{score:.2f}" if score is not None else "N/A")
+    )
+
+    html = f"""
+    <div class="section">
+        <h2>📋 Executive Summary</h2>
+        <table class="summary-table">
+            <tr>
+                <th>Records</th><th>Variables</th><th>Analysis</th><th>Score</th>
+            </tr>
+            <tr>
+                <td>{len(df):,}</td>
+                <td>{len(df.columns)}</td>
+                <td>{analysis_type}</td>
+                <td>{score_display}</td>
+            </tr>
+        </table>
+    </div>
+    <div class="section">
+        <h2>💡 Key Findings</h2>
+        <ul>
+    """
+    for finding in _build_key_findings(df, result):
+        html += f"<li>{_html.escape(finding)}</li>"
+    html += "</ul></div>"
+
+    metrics = result.get("metrics") or {}
+    numeric_metrics = {
+        k: v for k, v in metrics.items() if isinstance(v, (int, float))
+    }
+    if numeric_metrics:
+        html += '<div class="section"><h2>📏 Metrics</h2><table class="summary-table"><tr><th>Metric</th><th>Value</th></tr>'
+        for key, value in numeric_metrics.items():
+            label = _html.escape(key.replace("_", " ").title())
+            display = f"{value:.4f}" if isinstance(value, float) else f"{value}"
+            html += f"<tr><td>{label}</td><td>{display}</td></tr>"
+        html += "</table></div>"
+
+    html += '<div class="section"><h2>🎯 Recommendations</h2><ul>'
+    for rec in _build_recommendations(df, result):
+        html += f"<li>{_html.escape(rec)}</li>"
+    html += "</ul></div>"
+    return html
+
+
 def generate_chat_history_html(chat_history: List[Dict]) -> str:
     """Generate formatted chat history."""
     if not chat_history:
@@ -229,11 +358,11 @@ def generate_chat_history_html(chat_history: List[Dict]) -> str:
     html = '<div class="section"><h2>💬 Analysis Narrative</h2>'
     
     for msg in chat_history:
-        role = msg.get("role", "user")
+        role = _html.escape(msg.get("role", "user"))
         content = msg.get("content", "")
-        # Very basic markdown to html (newlines to br)
-        content_html = content.replace("\n", "<br>")
-        
+        # Escape, then very basic markdown to html (newlines to br)
+        content_html = _html.escape(content).replace("\n", "<br>")
+
         bs_class = "assistant" if role == "assistant" else "user"
         
         html += f"""
@@ -259,29 +388,31 @@ def generate_html_report(
     Generate a complete Interactive HTML report.
     """
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    
+    safe_title = _html.escape(title)
+
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{title}</title>
-    <!-- Load Plotly.js from CDN -->
-    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <title>{safe_title}</title>
+    {_plotlyjs_tag(figures)}
     {_generate_html_styles()}
 </head>
 <body>
     <div class="report-container">
         <div class="report-header">
-            <h1>{title}</h1>
+            <h1>{safe_title}</h1>
             <p class="report-meta">Generated by Assay Analytics Platform</p>
             <p class="report-meta">{timestamp}</p>
         </div>
-        
+
         {generate_data_summary_html(df)}
-        
+
+        {generate_results_html(df, result)}
+
         {generate_chat_history_html(chat_history) if chat_history else ""}
-        
+
         {generate_figures_html(figures) if figures else ""}
     """
     
@@ -320,3 +451,28 @@ def generate_report_bytes(
     """
     html_content = generate_html_report(df, result, figures, chat_history, title)
     return html_content.encode("utf-8")
+
+
+def generate_auto_report_bytes(
+    df: pd.DataFrame,
+    result: Dict[str, Any] = None,
+    title: str = "Data Analysis Report",
+    max_charts: int = 3,
+    chat_history: Optional[List[Dict]] = None,
+) -> bytes:
+    """One-call report: auto-selects the best charts via smart_charts and
+    returns a fully self-contained HTML report as bytes."""
+    figures: List[Any] = []
+    try:
+        from visualization.smart_charts import recommend_charts, render_recommendation
+
+        for rec in recommend_charts(df, max_recommendations=max_charts):
+            try:
+                fig = render_recommendation(df, rec)
+                if fig is not None:
+                    figures.append(fig)
+            except Exception:
+                continue
+    except Exception:
+        pass  # charts are a bonus; the report is still useful without them
+    return generate_report_bytes(df, result, figures, chat_history, title)

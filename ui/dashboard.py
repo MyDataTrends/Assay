@@ -502,11 +502,24 @@ def render_results():
     result = st.session_state.result
     data = st.session_state.data
     
-    # Header with export button
-    header_col1, header_col2 = st.columns([4, 1])
+    # Header with export buttons
+    header_col1, header_col2, header_col3 = st.columns([3, 1, 1])
     with header_col1:
         st.markdown("# 📈 Analysis Report")
     with header_col2:
+        from reports.report_generator import generate_auto_report_bytes
+
+        data_name = st.session_state.get("data_name", "Dataset")
+        st.download_button(
+            "📄 HTML Report",
+            generate_auto_report_bytes(
+                data, result, title=f"{data_name} — Analysis Report"
+            ),
+            file_name="assay_report.html",
+            mime="text/html",
+            help="Self-contained interactive report — share it with anyone, no install needed",
+        )
+    with header_col3:
         st.download_button(
             "📥 Export JSON",
             json.dumps(result, indent=2, default=str),
