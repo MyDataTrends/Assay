@@ -8,10 +8,8 @@ import numpy as np
 
 def _reload_modules(monkeypatch, enabled: bool):
     """Reload feature flag and model training modules with flag state."""
-    if enabled:
-        monkeypatch.setenv("ENABLE_HEAVY_EXPLANATIONS", "1")
-    else:
-        monkeypatch.delenv("ENABLE_HEAVY_EXPLANATIONS", raising=False)
+    # Flag is enabled by default, so the disabled case must set it explicitly
+    monkeypatch.setenv("ENABLE_HEAVY_EXPLANATIONS", "1" if enabled else "0")
 
     import config.feature_flags as ff
     import modeling.model_training as mt

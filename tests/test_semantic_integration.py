@@ -28,7 +28,7 @@ def test_direct_join(tmp_path):
     meta = infer_column_meta(user_df)
     merged, report = si.rank_and_merge(user_df, meta, datasets_dir=si._DATASETS_DIR)
     assert "Other" in merged.columns
-    assert report["chosen_table"] == "store.csv"
+    assert report["merged_tables"] == ["store.csv"]
 
 
 def test_hash_join(tmp_path):
@@ -39,7 +39,7 @@ def test_hash_join(tmp_path):
     meta = infer_column_meta(user_df)
     merged, report = si.rank_and_merge(user_df, meta, datasets_dir=si._DATASETS_DIR)
     assert "Pop" in merged.columns
-    assert report["chosen_table"] == "pop.csv"
+    assert report["merged_tables"] == ["pop.csv"]
 
 
 def test_no_join(tmp_path):
@@ -50,5 +50,5 @@ def test_no_join(tmp_path):
     meta = infer_column_meta(user_df)
     merged, report = si.rank_and_merge(user_df, meta, datasets_dir=si._DATASETS_DIR)
     assert list(merged.columns) == ["Foo"]
-    assert report["chosen_table"] is None
+    assert report["merged_tables"] == []
 

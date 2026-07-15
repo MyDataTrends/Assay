@@ -22,16 +22,14 @@ def select_analyzer(df: pd.DataFrame, preferred: Optional[str] = None) -> Any:
     Returns:
         Analyzer instance
     """
-    if preferred:
-        for analyzer_class in REGISTRY:
-            if analyzer_class.__name__ == preferred:
-                return analyzer_class()
-    
+    if preferred and preferred in REGISTRY:
+        return REGISTRY[preferred]()
+
     # Auto-select based on dataset characteristics
     best_analyzer = None
     best_score = -1
-    
-    for analyzer_class in REGISTRY:
+
+    for analyzer_class in REGISTRY.values():
         analyzer = analyzer_class()
         score = dataset_score(df) * analyzer.suitability_score(df)
         if score > best_score:

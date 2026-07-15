@@ -18,12 +18,8 @@ def test_analyze_dataset_output(monkeypatch):
 
 def test_generate_summary_output(monkeypatch):
     monkeypatch.setattr(
-        'preprocessing.llm_summarizer.load_mistral_model',
-        lambda path: None
-    )
-    monkeypatch.setattr(
-        'preprocessing.llm_summarizer.run_mistral_inference',
-        lambda model, input, max_tokens, temperature: 'summary text'
+        'preprocessing.llm_summarizer.get_llm_completion',
+        lambda payload, max_tokens, temperature: 'summary text'
     )
     out = generate_summary({}, {}, 'prompt')
     assert out['summary'] == 'summary text'

@@ -47,7 +47,6 @@ class AnalyzerSelector:
         user_labels: Optional[dict[str, str]] = None,
         run_id: Optional[str] = None,
     ) -> Dict[str, Any]:
-        import orchestrate_workflow as ow
         datalake_dfs = datalake_dfs or {}
 
         # ---------- Cheap suitability check before heavy modeling ----------
