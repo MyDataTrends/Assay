@@ -1,6 +1,13 @@
 # Architecture Audit: Parallel Implementations in Assay
 *Generated: 2026-03-09*
 
+> **Status update (2026-07-14):** several action items below are complete — the `chatbot/`
+> module was removed (commit `6967880`) and dashboard v2 was promoted to `ui/dashboard.py`
+> (commit `7e5e707`). The remaining open items, plus a newer audit of half-wired learning
+> loops, are folded into [planner_consolidation_plan.md](planner_consolidation_plan.md),
+> which supersedes this document's action lists. The binding decisions here (CascadePlanner
+> for intent, `llm_interface` for LLM calls) still stand.
+
 ## Executive Summary
 
 The Assay codebase contains a **dual-architecture pattern** where newer systems (Cascade Planner, LLM Manager, Smart Charts, Session Context) run in parallel with legacy systems (chatbot/intent_parser, orchestrate_workflow, scattered LLM calls, direct viz wrappers). This document inventories every such overlap and makes a binding decision on which to use going forward.
