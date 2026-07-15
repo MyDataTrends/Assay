@@ -54,6 +54,8 @@ class QueryResult:
     expected_intent: str
     actual_intent: str = ""
     intent_ok: bool = False
+    intent_method: str = ""             # regex | llm | default (routing provenance)
+    plan_source: str = ""               # learned | template | llm | llm_fallback
     plan_tools: List[str] = field(default_factory=list)
     plan_ok: bool = False
     exec_ok: Optional[bool] = None      # None => execution skipped
@@ -93,6 +95,16 @@ class EvalReport:
             bucket["passed"] += int(r.passed)
         return agg
 
+    def by_provenance(self) -> Dict[str, Dict[str, int]]:
+        """Pass counts keyed by 'intent_method/plan_source' provenance pair."""
+        agg: Dict[str, Dict[str, int]] = {}
+        for r in self.scored:
+            key = f"{r.intent_method or '?'}/{r.plan_source or '?'}"
+            bucket = agg.setdefault(key, {"passed": 0, "total": 0})
+            bucket["total"] += 1
+            bucket["passed"] += int(r.passed)
+        return agg
+
     def to_dict(self) -> Dict[str, Any]:
         return {
             "started_at": self.started_at,
@@ -101,6 +113,7 @@ class EvalReport:
             "scored": len(self.scored),
             "skipped": len(self.results) - len(self.scored),
             "by_intent": self.by_intent(),
+            "by_provenance": self.by_provenance(),
             "results": [r.to_dict() for r in self.results],
         }
 
@@ -195,6 +208,9 @@ class EvalRunner:
             plan = planner.plan(query.query, context=context)
             qr.actual_intent = plan.intent.value
             qr.intent_ok = qr.actual_intent == query.expected_intent
+            routing = plan.metadata.get("routing", {}) or {}
+            qr.intent_method = routing.get("method", "")
+            qr.plan_source = plan.metadata.get("plan_source", "")
             qr.plan_tools = [step.tool for step in plan.steps]
             qr.plan_ok = bool(plan.steps) and (
                 query.expected_tool is None or query.expected_tool in qr.plan_tools
@@ -265,15 +281,26 @@ def write_reports(report: EvalReport) -> Path:
     for intent, counts in sorted(report.by_intent().items()):
         lines.append(f"| {intent} | {counts['passed']} | {counts['total']} |")
 
+    lines += [
+        "",
+        "## By provenance (intent method / plan source)",
+        "",
+        "| Provenance | Passed | Total |",
+        "|---|---|---|",
+    ]
+    for key, counts in sorted(report.by_provenance().items()):
+        lines.append(f"| {key} | {counts['passed']} | {counts['total']} |")
+
     failures = [r for r in report.scored if not r.passed]
     if failures:
         lines += ["", "## Failures", ""]
         for r in failures:
             detail = []
             if not r.intent_ok:
-                detail.append(f"intent: expected {r.expected_intent}, got {r.actual_intent}")
+                detail.append(f"intent: expected {r.expected_intent}, got {r.actual_intent} "
+                              f"(via {r.intent_method or '?'})")
             if not r.plan_ok:
-                detail.append(f"plan: {r.plan_tools or 'empty'}")
+                detail.append(f"plan: {r.plan_tools or 'empty'} (source: {r.plan_source or '?'})")
             if r.exec_ok is False:
                 detail.append(f"exec: {r.error}")
             if r.checks_ok is False:
@@ -297,7 +324,8 @@ def print_summary(report: EvalReport) -> None:
             flag = "SKIP" if not r.passed else "PLAN"
         else:
             flag = "PASS" if r.passed else "FAIL"
-        print(f"[{flag}] {r.query_id:22s} {r.duration_ms:6d}ms  {r.query}")
+        prov = f"{r.intent_method or '?'}/{r.plan_source or '?'}"
+        print(f"[{flag}] {r.query_id:22s} {r.duration_ms:6d}ms  {prov:18s} {r.query}")
         if not r.passed and r.error:
             print(f"       -> {r.error}")
     print()

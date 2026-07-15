@@ -1,6 +1,8 @@
 # Planner Consolidation & Contribution Measurement Plan
 
-*Created: 2026-07-14 · Status: approved direction, pre-implementation*
+*Created: 2026-07-14 · Status: Phase 1 + the v2 chat port landed 2026-07-15
+(branch `feat/planner-provenance-chat-port`); Phases 2–4 and the remaining
+Workstream A remounts are pending.*
 
 Companion to [architecture_audit.md](architecture_audit.md) (2026-03-09). That audit made the
 binding ruling — all intent detection and NL orchestration route through the CascadePlanner —
@@ -71,7 +73,7 @@ shows it earns its place.
 
 ## Phased plan
 
-### Phase 1 — Provenance instrumentation (no behavior change)
+### Phase 1 — Provenance instrumentation (no behavior change) — DONE 2026-07-15
 - `RoutingDecision` dataclass: full intent score vector, chosen intent, confidence, method
   (`regex` / `llm` / `default`), matched patterns. `classify_intent_detailed()` with the
   existing `classify_intent()` signature preserved as a wrapper.
@@ -119,9 +121,12 @@ shows it earns its place.
   `--fail-under`).
 
 ### Workstream A (parallel) — v2 chat port
-- Port v1's chat wiring into v2's `render_chat()`: `chat_logic.cascade_execute` +
-  `feedback_handler` buttons + interaction logging + artifact saves.
-  `legacy/dashboard_v1.py` is the reference implementation — keep it until parity.
+- ~~Port v1's chat wiring into v2's `render_chat()`: `chat_logic.cascade_execute` +
+  `feedback_handler` buttons + interaction logging + artifact saves.~~ **Done
+  2026-07-15** — the keyword responder survives as the gated first rung
+  (regex-only intent check keeps actionable queries on the planner), with
+  glass-box provenance captions and per-message feedback buttons.
+  `legacy/dashboard_v1.py` remains the reference — keep it until full parity.
 - Then remount, in order of value: learning-progress panel, teach mode, `replay_failures`
   (dev area), Action Center panels.
 - Longer term: v2's Analyze flow also routes through the planner (full consolidation),

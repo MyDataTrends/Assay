@@ -140,14 +140,18 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
         except Exception as e:
             print(f"Artifact save failed: {e}")
         
-        # Determine plan type from confidence level
+        # Plan provenance is recorded by the planner itself; the confidence
+        # heuristic remains only as a fallback for plans from older sessions.
         confidence = plan.metadata.get("confidence", 0.0)
-        if confidence >= 0.7:
-            plan_type = "template"
-        elif confidence >= 0.6:
-            plan_type = "llm_generated"
-        else:
-            plan_type = "learned"
+        plan_type = plan.metadata.get("plan_source")
+        if not plan_type:
+            if confidence >= 0.7:
+                plan_type = "template"
+            elif confidence >= 0.6:
+                plan_type = "llm_generated"
+            else:
+                plan_type = "learned"
+        routing = plan.metadata.get("routing", {}) or {}
 
         steps = [
             {
@@ -158,6 +162,7 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
                 "duration_ms": step.execution_time_ms,
                 "error": step.error,
                 "output_preview": str(step.result)[:200] if step.result is not None else None,
+                "input_resolution": step.metadata.get("input_resolution", []),
             }
             for i, step in enumerate(plan.steps)
         ]
@@ -167,6 +172,7 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
             "output": result.output,
             "error": result.error,
             "intent": plan.intent.value,
+            "intent_method": routing.get("method", ""),
             "plan_id": plan.plan_id,
             "steps_completed": result.steps_completed,
             "total_steps": result.total_steps,
@@ -202,122 +208,19 @@ def should_use_cascade(query: str) -> bool:
 
 
 # ============================================================================
-# Learning System Integration
+# Learning System Integration + Code Generation
 # ============================================================================
+# The generate → sandbox-execute → self-correct loop and its RAG helpers live
+# in orchestration.analysis_codegen (no UI deps) so the tool registry can use
+# them; re-exported here for backward compatibility with existing importers.
 
-@st.cache_resource
-def init_learning_system():
-    """Initialize vector store and logger."""
-    try:
-        from learning.vector_store import VectorStore
-        from learning.embeddings import EmbeddingModel
-        from llm_learning.interaction_logger import get_interaction_logger
-        
-        vs = VectorStore()
-        emb = EmbeddingModel()
-        logger = get_interaction_logger()
-        return vs, emb, logger
-    except Exception as e:
-        print(f"Learning system init failed: {e}")
-        return None, None, None
-
-def get_rag_context(query: str) -> str:
-    """Retrieve similar code examples for the query."""
-    vs, emb, _ = init_learning_system()
-    if not vs or not emb:
-        return ""
-        
-    try:
-        vector = emb.embed_query(query)
-        results = vs.search(vector, limit=2, threshold=0.7)
-        if not results:
-            return ""
-            
-        examples_str = "\nRELEVANT EXAMPLES:\n"
-        for res in results:
-            examples_str += f"- Intent: {res['intent']}\n  Code:\n{res['code']}\n"
-        return examples_str
-    except Exception as e:
-        print(f"RAG retrieval failed: {e}")
-        return ""
-
-def get_style_rules() -> str:
-    """Retrieve active style rules from the vector store."""
-    vs, emb, _ = init_learning_system()
-    if not vs:
-        return ""
-    
-    # We cheat a bit: we search for "style formatting rules" to get relevant ones,
-    # or we could just query for source='style_rule' if we added a specific method for that.
-    # For now, let's use a broad query to get the top style guides.
-    try:
-        # Check if we can filter by source in a raw query (faster/better)
-        # But stick to the public API for safety: search for "formatting style guidelines"
-        if emb:
-            vector = emb.embed_query("formatting style guidelines colors fonts")
-            results = vs.search(vector, limit=5, threshold=0.4) 
-            
-            # Filter client-side for source='style_rule' to be sure
-            style_rules = [res for res in results if res['source'] == 'style_rule']
-            
-            if not style_rules:
-                return ""
-                
-            rules_str = "\nSTYLE & FORMATTING GUIDELINES:\n"
-            for res in style_rules:
-                rules_str += f"- {res['intent']}: {res['code']}\n"
-            return rules_str
-            
-    except Exception as e:
-        print(f"Style retrieval failed: {e}")
-        
-    return ""
-
-def generate_analysis_code(df: pd.DataFrame, query: str, context: str = "", datasets: Optional[Dict[str, pd.DataFrame]] = None) -> str:
-    """Generate pandas code to answer a natural language query."""
-    columns = df.columns.tolist()
-    dtypes = {col: str(df[col].dtype) for col in columns}
-    sample = df.head(3).to_string()
-    
-    context_str = f"\nDATASET CONTEXT: {context}\n" if context else ""
-    
-    # RAG Injection
-    rag_context = get_rag_context(query)
-    style_context = get_style_rules()
-    
-    # Add datasets info if available
-    datasets_info = ""
-    if datasets:
-        datasets_info = "\nAVAILABLE DATASETS (access via 'datasets' dict):\n"
-        for name in datasets:
-            if name != "primary": # avoid confusion if primary is in there twice
-                datasets_info += f"- datasets['{name}']\n"
-
-    prompt = f"""You are a data analyst. Generate Python pandas code to answer this question.
-{context_str}
-{rag_context}
-{style_context}
-{datasets_info}
-DATAFRAME INFO:
-- Variable name: df (Primary Dataset)
-- Columns: {columns}
-- Types: {dtypes}
-- Sample data:
-{sample}
-
-QUESTION: {query}
-
-Generate ONLY the Python code (no markdown, no explanation). The code must be valid Python.
-1. Use the 'df' variable for the primary dataset.
-2. Use 'datasets[name]' for other datasets if needed.
-3. Store the final result in a variable called 'result'.
-4. Be safe (no file operations, no external imports).
-5. DO NOT use multi-line f-strings with single quotes. Use concatenation or triple quotes if needed.
-6. DO NOT generate plots or charts here.
-
-Code:"""
-    
-    return get_llm_response(prompt, max_tokens=1500)
+from orchestration.analysis_codegen import (  # noqa: F401
+    execute_analysis_with_retry,
+    generate_analysis_code,
+    get_rag_context,
+    get_style_rules,
+    safe_execute,
+)
 
 
 def generate_visualization_code(df: pd.DataFrame, query: str, context: str = "", datasets: Optional[Dict[str, pd.DataFrame]] = None) -> str:
@@ -362,38 +265,6 @@ Generate ONLY Python code to create a Plotly visualization.
 Code:"""
     
     return get_llm_response(prompt, max_tokens=1500)
-
-
-def safe_execute(code: str, df: pd.DataFrame, datasets: Optional[Dict[str, pd.DataFrame]] = None) -> tuple:
-    """
-    Safely execute generated code.
-    Returns (success, result, error)
-    """
-    # Clean code
-    code = code.strip()
-    if code.startswith("```"):
-        lines = code.split("\n")
-        code = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
-    
-    # Security checks
-    dangerous = ["import os", "import sys", "subprocess", "open(", "exec(", 
-                 "eval(", "__import__", "shutil", "requests."]
-    for pattern in dangerous:
-        if pattern in code:
-            logger.warning(f"Security: Blocked code containing '{pattern}'")
-            return False, None, f"Blocked unsafe pattern: {pattern}"
-    
-    # Execute
-    logger.info("Security: Executing generated code (Blocklist Sandbox)")
-    namespace = {"df": df, "pd": pd, "np": np, "result": None}
-    if datasets:
-        namespace["datasets"] = datasets # Inject all datasets
-        
-    try:
-        exec(code, namespace)
-        return True, namespace.get("result"), None
-    except Exception as e:
-        return False, None, str(e)
 
 
 def safe_execute_viz(code: str, df: pd.DataFrame, datasets: Optional[Dict[str, pd.DataFrame]] = None) -> tuple:
@@ -485,54 +356,6 @@ def fallback_visualization(df: pd.DataFrame, query: str):
             
     except Exception as e:
         return None
-
-
-def execute_analysis_with_retry(df: pd.DataFrame, query: str, context: str = "", datasets: Optional[Dict[str, pd.DataFrame]] = None, max_retries: int = 3) -> tuple:
-    """
-    Generate and execute analysis code with self-correction retry loop.
-    Returns (success, result, code, error_message)
-    """
-    import time
-    
-    # Initial generation
-    code = generate_analysis_code(df, query, context, datasets)
-    
-    for attempt in range(max_retries + 1):
-        if not code:
-            return False, None, "", "LLM failed to generate code."
-            
-        success, result, error = safe_execute(code, df, datasets)
-        
-        if success:
-            return True, result, code, None
-            
-        # If failed, try to correct
-        if attempt < max_retries:
-            print(f"Attempt {attempt+1} failed: {error}. Retrying...")
-            
-            # Short sleep to avoid rate limits
-            time.sleep(1)
-            
-            correction_prompt = f"""The previous Python code you generated failed with this error:
-{error}
-
-Original Question: {query}
-
-Generated Code:
-{code}
-
-Please correct the code to fix the error. Return ONLY the corrected Python code.
-CRITICAL FIX INSTRUCTIONS:
-1. Fix the specific error mentioned above.
-2. Check for unclosed parentheses ')' or brackets ']'.
-3. Check for unclosed string literals (match your quotes).
-4. Avoid multi-line f-strings (they are error-prone).
-5. Ensure all lines are properly indented.
-"""
-            
-            code = get_llm_response(correction_prompt, max_tokens=600)
-            
-    return False, None, code, error
 
 
 # ============================================================================

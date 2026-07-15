@@ -267,7 +267,7 @@ def _handle_table_display(df: pd.DataFrame, max_rows: int = 100, **kwargs) -> Di
 
 def _handle_custom_python(df: pd.DataFrame, query: str, context: str = "", **kwargs) -> Dict[str, Any]:
     """Execute dynamically generated python code for complex queries."""
-    from ui.chat_logic import execute_analysis_with_retry
+    from orchestration.analysis_codegen import execute_analysis_with_retry
     success, result, code, error = execute_analysis_with_retry(df, query, context=context)
     if success:
         return {"result": result, "code_generated": code}
