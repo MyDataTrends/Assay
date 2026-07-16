@@ -108,6 +108,31 @@ class ExecutionResult:
     learned: bool = False  # Whether this execution was logged for learning
 
 
+@dataclass
+class RoutingDecision:
+    """An intent classification plus the provenance of how it was made.
+
+    method values:
+      - "regex":   a deterministic INTENT_PATTERNS rule won
+      - "llm":     the LLM fallback supplied the intent
+      - "default": nothing matched; intent is UNKNOWN (or a weak regex guess)
+    """
+    intent: Intent
+    confidence: float
+    method: str
+    scores: Dict[str, float] = field(default_factory=dict)  # intent value -> regex score
+    matched_patterns: Dict[str, List[str]] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "intent": self.intent.value,
+            "confidence": self.confidence,
+            "method": self.method,
+            "scores": self.scores,
+            "matched_patterns": self.matched_patterns,
+        }
+
+
 # =============================================================================
 # Intent Classification - Deterministic Rules
 # =============================================================================
@@ -169,18 +194,23 @@ INTENT_PATTERNS = {
 }
 
 
-def classify_intent(query: str) -> tuple[Intent, float]:
+def classify_intent_detailed(query: str, llm_fallback: bool = True) -> RoutingDecision:
     """
-    Classify user intent using deterministic rules.
-    
-    Returns:
-        Tuple of (intent, confidence)
+    Classify user intent, recording the full score vector and the method
+    that produced the final answer.
+
+    Args:
+        query:        The user's natural-language query.
+        llm_fallback: When False, skip the LLM fallback and return the
+                      deterministic (regex/default) decision only.
     """
     query_lower = query.lower().strip()
-    
+
     best_intent = Intent.UNKNOWN
     best_score = 0.0
-    
+    scores: Dict[str, float] = {}
+    matched_patterns: Dict[str, List[str]] = {}
+
     for intent, patterns in INTENT_PATTERNS.items():
         matched = [p for p in patterns if re.search(p, query_lower, re.IGNORECASE)]
         if not matched:
@@ -191,18 +221,20 @@ def classify_intent(query: str) -> tuple[Intent, float]:
         # Corroboration bonus: several distinct patterns agreeing on one
         # intent outranks a single long pattern from another intent.
         score = min(score + 0.02 * (len(matched) - 1), 0.99)
+        scores[intent.value] = round(score, 4)
+        matched_patterns[intent.value] = matched
 
         if score > best_score:
             best_score = score
             best_intent = intent
-    
+
     logger.debug(f"Classified intent: {best_intent.value} (confidence: {best_score:.2f})")
-    
+
     # LLM Fallback for classification
-    if best_intent == Intent.UNKNOWN or best_score < 0.5:
+    if llm_fallback and (best_intent == Intent.UNKNOWN or best_score < 0.5):
         try:
             from llm_manager.llm_interface import get_llm_completion
-            
+
             # Simple classification prompt
             intents = [i.value for i in Intent if i != Intent.UNKNOWN]
             prompt = f"""Classify this query into one of these intents: {", ".join(intents)}.
@@ -216,11 +248,37 @@ Return ONLY the intent name (or 'unknown')."""
                 for i in Intent:
                     if i.value == cleaned:
                         logger.info(f"LLM classified intent as: {i.value}")
-                        return i, 0.6 # Moderate confidence for LLM
+                        return RoutingDecision(
+                            intent=i,
+                            confidence=0.6,  # Moderate confidence for LLM
+                            method="llm",
+                            scores=scores,
+                            matched_patterns=matched_patterns,
+                        )
         except Exception as e:
             logger.debug(f"LLM classification failed: {e}")
 
-    return best_intent, best_score
+    method = "regex" if best_intent != Intent.UNKNOWN else "default"
+    return RoutingDecision(
+        intent=best_intent,
+        confidence=best_score,
+        method=method,
+        scores=scores,
+        matched_patterns=matched_patterns,
+    )
+
+
+def classify_intent(query: str) -> tuple[Intent, float]:
+    """
+    Classify user intent using deterministic rules.
+
+    Backward-compatible wrapper around classify_intent_detailed().
+
+    Returns:
+        Tuple of (intent, confidence)
+    """
+    decision = classify_intent_detailed(query)
+    return decision.intent, decision.confidence
 
 
 # =============================================================================
@@ -415,19 +473,22 @@ class CascadePlanner:
             ExecutionPlan ready for execution
         """
         context = context or {}
-        
-        # Step 1: Classify intent (deterministic first)
-        intent, confidence = classify_intent(query)
-        
+
+        # Step 1: Classify intent (deterministic first), keeping provenance
+        routing = classify_intent_detailed(query)
+        intent, confidence = routing.intent, routing.confidence
+
         # Step 2: Build plan from templates
         # Step 1.5: Check for learned plan (Closed Loop)
         steps = []
+        plan_source = ""
         try:
             from orchestration.plan_learner import get_learner
             learner = get_learner()
             learned_pattern = learner.get_suggested_plan(intent.value, query)
             if learned_pattern:
                 steps = self._create_plan_from_pattern(learned_pattern, context)
+                plan_source = "learned"
                 logger.info(f"Using learned plan for intent: {intent.value}")
         except Exception as e:
             logger.warning(f"Failed to retrieve learned plan: {e}")
@@ -436,15 +497,22 @@ class CascadePlanner:
             # Step 2: Build plan from templates
             if intent in PLAN_BUILDERS and confidence >= 0.6:
                 steps = PLAN_BUILDERS[intent](query, context)
+                plan_source = "template"
                 logger.info(f"Built deterministic plan for intent: {intent.value}")
             else:
                 # Fallback: use LLM to generate plan
                 steps = self._llm_generate_plan(query, context)
+                # _llm_generate_plan degrades to the safe describe plan when the
+                # LLM is unavailable or unparseable; keep the distinction visible.
+                if steps and steps[0].metadata.get("fallback_plan"):
+                    plan_source = "llm_fallback"
+                else:
+                    plan_source = "llm"
                 logger.info(f"Used LLM to generate plan for intent: {intent.value}")
-        
+
         # Generate plan ID
         plan_id = hashlib.md5(f"{query}{datetime.now().isoformat()}".encode()).hexdigest()[:12]
-        
+
         plan = ExecutionPlan(
             plan_id=plan_id,
             intent=intent,
@@ -453,6 +521,8 @@ class CascadePlanner:
             metadata={
                 "confidence": confidence,
                 "context_keys": list(context.keys()),
+                "plan_source": plan_source,
+                "routing": routing.to_dict(),
             },
         )
         
@@ -496,21 +566,25 @@ class CascadePlanner:
                     continue
 
             step.status = PlanStatus.RUNNING
-            
-            # Resolve inputs
+
+            # Resolve inputs (provenance recorded in step.metadata["input_resolution"])
+            step.metadata["input_resolution"] = ["static"]
             step_outputs_dict = {k: v for k, v in step_outputs.items()} # Copy safe dict
             resolved_inputs = self._resolve_inputs(step.inputs, context, step_outputs_dict)
-            
+
             # Check for unresolved placeholders
             unresolved = [k for k, v in resolved_inputs.items() if isinstance(v, str) and v.startswith("__")]
             if unresolved:
-                # Need LLM to resolve
+                # Need learned patterns / heuristics / LLM to resolve
                 resolved_inputs = self._llm_resolve_inputs(step, resolved_inputs, context, plan.intent.value, query=plan.query)
-            
+
             resolved_inputs_map[step.step_id] = resolved_inputs
-            
+
             # Semantic Validation (Auto-fix columns)
-            self._validate_semantic_inputs(step.tool, resolved_inputs, context)
+            corrections = self._validate_semantic_inputs(step.tool, resolved_inputs, context)
+            if corrections:
+                step.metadata["input_resolution"].append("semantic_fix")
+                step.metadata["semantic_corrections"] = corrections
 
             # Execute with retry
             result = invoke_tool(
@@ -717,6 +791,7 @@ JSON RESPONSE:"""
                 tool="data_profiler",
                 inputs={"df": "__context.df__"},
                 expected_output="Data profile",
+                metadata={"fallback_plan": True},
             ),
         ]
     
@@ -730,24 +805,34 @@ JSON RESPONSE:"""
     ) -> Dict[str, Any]:
         """
         Use learned patterns (and eventually LLM) to resolve placeholder inputs.
+
+        Provenance is appended to step.metadata["input_resolution"]:
+        "learned_inputs", "heuristic", and/or "generated_ops".
         """
         resolved = dict(inputs)
         df = context.get("df")
-        
+
+        tags = step.metadata.setdefault("input_resolution", ["static"])
+
+        def _tag(t: str) -> None:
+            if t not in tags:
+                tags.append(t)
+
         if df is not None:
             import pandas as pd
             if isinstance(df, pd.DataFrame):
                 columns = list(df.columns)
                 numeric_cols = df.select_dtypes(include=["number"]).columns.tolist()
-                
+
                 # 1. Try learned inputs first
                 if intent and query:
                     try:
                         from orchestration.plan_learner import get_learner
                         learner = get_learner()
                         # Pass query to find specific pattern match
-                        suggested = learner.get_suggested_inputs(intent, context, query=query)
-                        
+                        # (or {} — stubbed learners may return None)
+                        suggested = learner.get_suggested_inputs(intent, context, query=query) or {}
+
                         for key, val in suggested.items():
                             # Only apply if we have a placeholder for this key
                             current_val = resolved.get(key)
@@ -755,6 +840,7 @@ JSON RESPONSE:"""
                                 # Verify the suggested column actually exists in this DF
                                 if val in columns:
                                     resolved[key] = val
+                                    _tag("learned_inputs")
                                     logger.debug(f"Resolved '{key}' to '{val}' using learned pattern")
                     except Exception as e:
                         logger.warning(f"Failed to apply learned inputs: {e}")
@@ -762,39 +848,46 @@ JSON RESPONSE:"""
                 # 2. Fallback to heuristics
                 if "__infer_x__" in str(resolved.get("x", "")):
                     resolved["x"] = columns[0] if columns else None
-                    
+                    _tag("heuristic")
+
                 if "__infer_y__" in str(resolved.get("y", "")):
                     resolved["y"] = numeric_cols[0] if numeric_cols else None
-                
+                    _tag("heuristic")
+
                 if "__infer_column__" in str(resolved.get("column", "")):
                     resolved["column"] = columns[0] if columns else None
-                
+                    _tag("heuristic")
+
                 if "__infer_group_cols__" in str(resolved.get("group_cols", "")):
                     cat_cols = df.select_dtypes(include=["object", "category"]).columns.tolist()
                     resolved["group_cols"] = cat_cols[:1] if cat_cols else columns[:1]
-                
+                    _tag("heuristic")
+
                 if "__infer_agg_dict__" in str(resolved.get("agg_dict", "")):
                     if numeric_cols:
                         resolved["agg_dict"] = {numeric_cols[0]: "sum"}
-                
+                        _tag("heuristic")
+
                 # 3. Filter Resolution
                 if "__infer_operator__" in str(resolved.get("operator", "")) or "__infer_value__" in str(resolved.get("value", "")):
                     try:
                         filter_params = self._infer_filter_from_query(query, df)
-                        
+
                         # Trust the inferred column if we found one
                         # This fixes cases where LLM guesses the wrong column (e.g. Date)
                         if filter_params.get("column"):
                             resolved["column"] = filter_params.get("column")
-                            
+
                         resolved["operator"] = filter_params.get("operator")
                         resolved["value"] = filter_params.get("value")
+                        _tag("heuristic")
                     except Exception as e:
                         logger.warning(f"Filter inference failed: {e}")
 
                 # 4. Transform Resolution
                 if "__llm_generate__" in str(resolved.get("operations", "")):
                     resolved["operations"] = self._generate_transform_ops(query, df)
+                    _tag("generated_ops")
 
         return resolved
 
@@ -924,16 +1017,19 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
             logger.error(f"Failed to generate transform ops: {e}")
             return []
     
-    def _validate_semantic_inputs(self, tool_name: str, inputs: Dict[str, Any], context: Dict[str, Any]) -> str:
-        """Validate inputs against context and auto-correct typos."""
-        error = ""
+    def _validate_semantic_inputs(self, tool_name: str, inputs: Dict[str, Any], context: Dict[str, Any]) -> List[str]:
+        """Validate inputs against context and auto-correct typos.
+
+        Returns a list of corrections made, e.g. ["x: 'Salez' -> 'Sales'"].
+        """
+        corrections: List[str] = []
         df = inputs.get("df")
-        
+
         # Check for DataFrame columns
         if hasattr(df, "columns"):
             columns = set(df.columns)
             potential_cols = []
-            
+
             # Identify arguments that should be columns
             if "x" in inputs: potential_cols.append(("x", inputs["x"]))
             if "y" in inputs: potential_cols.append(("y", inputs["y"]))
@@ -949,7 +1045,7 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
                 # If col_name matches a real column, good.
                 if col_name in columns:
                     continue
-                    
+
                 # If string and not found -> try fuzzy match
                 if isinstance(col_name, str):
                     import difflib
@@ -963,9 +1059,10 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
                              inputs["by"][idx] = matches[0]
                         else:
                              inputs[arg_name] = matches[0]
+                        corrections.append(f"{arg_name}: '{col_name}' -> '{matches[0]}'")
                     else:
                         logger.warning(f"Column '{col_name}' not found for tool '{tool_name}' argument '{arg_name}'")
-        return error
+        return corrections
 
     def _create_plan_from_pattern(self, pattern: Any, context: Dict[str, Any]) -> List[PlanStep]:
         """Create steps from a learned pattern."""

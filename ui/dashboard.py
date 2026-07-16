@@ -12,6 +12,7 @@ import streamlit as st
 import pandas as pd
 import json
 import hashlib
+from typing import Any, Dict, Optional
 
 # Configure page - MUST be first Streamlit command
 st.set_page_config(
@@ -741,31 +742,167 @@ def render_results():
 # ============================================================================
 # CHAT PAGE
 # ============================================================================
+# Cascade: keyword responder (deterministic first rung) -> CascadePlanner
+# (glass-box path ported from v1: plan provenance, artifact saves via
+# cascade_execute, interaction logging, feedback buttons).
+
+def _log_chat_interaction(prompt: str, response: str, success: bool) -> Optional[int]:
+    """Log a chat exchange; returns the interaction id (None if unavailable)."""
+    try:
+        from llm_learning.interaction_logger import get_interaction_logger, InteractionType
+        return get_interaction_logger().log(
+            prompt=prompt,
+            response=str(response)[:1000],
+            interaction_type=InteractionType.CHAT,
+            execution_success=success,
+        )
+    except Exception:
+        return None
+
+
+def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
+    """Answer a chat prompt: keyword rung first, then the CascadePlanner."""
+    # Rung 1: deterministic keyword responder (no LLM, no planner). Only
+    # eligible for FAQ-shaped queries — anything actionable (filter, chart,
+    # aggregate, model, ...) must reach the planner, so we gate on the
+    # regex-only intent decision.
+    keyword_eligible = True
+    try:
+        from orchestration import classify_intent_detailed, Intent
+        decision = classify_intent_detailed(prompt, llm_fallback=False)
+        keyword_eligible = decision.intent in (Intent.DESCRIBE_DATA, Intent.UNKNOWN)
+    except Exception:
+        pass
+
+    quick = _keyword_chat_response(prompt, data) if keyword_eligible else None
+    if quick is not None:
+        return {
+            "role": "assistant",
+            "content": quick,
+            "source": "keyword",
+            "interaction_id": _log_chat_interaction(prompt, quick, success=True),
+        }
+
+    # Rung 2: CascadePlanner (plans, executes tools, saves run artifacts)
+    try:
+        from ui.chat_logic import cascade_execute, generate_natural_answer
+    except ImportError as e:
+        content = f"Chat engine unavailable ({e})."
+        return {"role": "assistant", "content": content, "source": "error",
+                "interaction_id": None}
+
+    result = cascade_execute(data, prompt)
+
+    if not result.get("success"):
+        content = ("I couldn't complete that request. "
+                   f"Reason: {result.get('error') or 'unknown error'}")
+        return {
+            "role": "assistant",
+            "content": content,
+            "source": "planner",
+            "plan_type": result.get("plan_type", ""),
+            "intent": result.get("intent", ""),
+            "intent_method": result.get("intent_method", ""),
+            "steps": result.get("steps", []),
+            "interaction_id": _log_chat_interaction(prompt, content, success=False),
+        }
+
+    output = result.get("output")
+    payload = None
+    if output is None or (isinstance(output, str) and not output):
+        content = "I've processed your request."
+    elif isinstance(output, str):
+        content = output
+    else:
+        natural = generate_natural_answer(prompt, output)
+        content = natural or ("I've processed your request — "
+                              "see the results below.")
+        payload = output
+
+    return {
+        "role": "assistant",
+        "content": content,
+        "data": payload,
+        "source": "planner",
+        "plan_type": result.get("plan_type", ""),
+        "intent": result.get("intent", ""),
+        "intent_method": result.get("intent_method", ""),
+        "steps": result.get("steps", []),
+        "interaction_id": _log_chat_interaction(prompt, content, success=True),
+    }
+
+
+def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
+    """Render one chat history entry, with data, provenance, and feedback."""
+    role = msg.get("role", "assistant")
+    with st.chat_message("user" if role == "user" else "assistant"):
+        st.markdown(msg.get("content", ""))
+
+        data = msg.get("data")
+        if data is not None:
+            if isinstance(data, pd.DataFrame):
+                st.dataframe(data)
+            elif isinstance(data, (dict, list)):
+                with st.expander("View results data", expanded=False):
+                    st.json(data)
+            else:
+                st.write(data)
+
+        if role != "user":
+            # Glass-box provenance
+            source = msg.get("source", "")
+            if source == "keyword":
+                st.caption("via keyword rung (deterministic)")
+            elif source == "planner":
+                bits = [f"via planner — source: {msg.get('plan_type') or '?'}"]
+                if msg.get("intent"):
+                    bits.append(f"intent: {msg['intent']} ({msg.get('intent_method') or '?'})")
+                st.caption(", ".join(bits))
+                steps = msg.get("steps") or []
+                if steps:
+                    with st.expander("Execution steps", expanded=False):
+                        for s in steps:
+                            line = (f"{s.get('step_num')}. `{s.get('tool')}` — "
+                                    f"{s.get('status')} ({s.get('duration_ms', 0)}ms)")
+                            if s.get("input_resolution"):
+                                line += f" · inputs: {', '.join(s['input_resolution'])}"
+                            st.markdown(line)
+                            if s.get("error"):
+                                st.caption(f"error: {s['error']}")
+
+            # Feedback buttons (thumbs up/down -> InteractionLogger rating)
+            interaction_id = msg.get("interaction_id")
+            if interaction_id:
+                try:
+                    from ui.feedback_handler import render_feedback_buttons
+                    render_feedback_buttons(interaction_id, msg.get("content", ""),
+                                            key_prefix=f"chat_{idx}")
+                except Exception:
+                    pass
+
+
 def render_chat():
     st.markdown("# 💬 Chat with Your Data")
-    
+
     if st.session_state.data is None:
         st.warning("⚠️ No data loaded. Please upload a file first to chat about it.")
         if st.button("← Go to Home"):
             st.session_state.page = "home"
             st.rerun()
         return
-    
+
     # Chat interface
     st.markdown("Ask questions about your data in natural language.")
-    
+
     # Display chat history
     chat_container = st.container()
     with chat_container:
-        for msg in st.session_state.chat_history:
-            if msg["role"] == "user":
-                st.markdown(f"**You:** {msg['content']}")
-            else:
-                st.markdown(f"**Assay:** {msg['content']}")
-    
+        for idx, msg in enumerate(st.session_state.chat_history):
+            _render_chat_message(msg, idx)
+
     # Chat input
     st.markdown("---")
-    
+
     # Suggested questions
     if not st.session_state.chat_history:
         st.markdown("### 💡 Suggested Questions")
@@ -775,26 +912,28 @@ def render_chat():
             "Show me a summary of the numeric columns",
             "What would be a good target variable to predict?",
         ]
-        
+
         cols = st.columns(2)
         for i, sugg in enumerate(suggestions):
             with cols[i % 2]:
                 if st.button(sugg, key=f"sugg_{i}"):
                     st.session_state.chat_history.append({"role": "user", "content": sugg})
-                    # Generate response (simplified for now)
-                    response = _generate_chat_response(sugg, st.session_state.data)
-                    st.session_state.chat_history.append({"role": "assistant", "content": response})
+                    st.session_state.chat_history.append(
+                        _chat_respond(sugg, st.session_state.data)
+                    )
                     st.rerun()
-    
+
     # Text input
     user_input = st.chat_input("Ask a question about your data...")
-    
+
     if user_input:
         st.session_state.chat_history.append({"role": "user", "content": user_input})
-        response = _generate_chat_response(user_input, st.session_state.data)
-        st.session_state.chat_history.append({"role": "assistant", "content": response})
+        with st.spinner("Working on it..."):
+            st.session_state.chat_history.append(
+                _chat_respond(user_input, st.session_state.data)
+            )
         st.rerun()
-    
+
     # Clear chat button
     if st.session_state.chat_history:
         if st.button("🗑️ Clear Chat"):
@@ -802,8 +941,12 @@ def render_chat():
             st.rerun()
 
 
-def _generate_chat_response(question: str, data: pd.DataFrame) -> str:
-    """Generate a response to a user question about the data."""
+def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
+    """Deterministic first rung: answer FAQ-shaped questions via keyword rules.
+
+    Returns None when no rule matches, so the caller falls through to the
+    CascadePlanner. No LLM calls belong in this function.
+    """
     question_lower = question.lower()
     
     # Simple pattern matching for common questions
@@ -925,38 +1068,8 @@ def _generate_chat_response(question: str, data: pd.DataFrame) -> str:
                         (f"... (+{len(cols)-5} more)" if len(cols) > 5 else ""))
         return "\n".join(lines)
     
-    # Try LLM if available
-    try:
-        from preprocessing.llm_preprocessor import llm_completion
-        # Build context about the data
-        context = f"""Dataset info:
-- Rows: {len(data):,}
-- Columns: {', '.join(data.columns[:20])}
-- Dtypes: {dict(data.dtypes.value_counts())}
-- Sample values: {data.head(3).to_dict()}
-
-User question: {question}
-
-Provide a helpful, concise answer about this data."""
-        
-        response = llm_completion(context)
-        if response and len(response) > 10:
-            return response
-    except Exception:
-        pass
-    
-    # Default response
-    return (
-        "I'm not sure how to answer that specific question. "
-        "Try asking about:\n"
-        "- **Column information** — list all columns with types\n"
-        "- **Missing values** — find columns with nulls\n"
-        "- **Data summary** — statistical overview\n"
-        "- **Time series** — find date/time columns\n"
-        "- **Correlations** — relationships between numeric columns\n"
-        "- **Patterns** — interesting insights\n"
-        "- **What to predict** — target variable suggestions"
-    )
+    # No keyword rule matched: fall through to the CascadePlanner rung.
+    return None
 
 # ============================================================================
 # SETTINGS PAGE

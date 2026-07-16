@@ -31,11 +31,7 @@ All agents inherit from `BaseAgent` (`agents/base.py`). Communication is via art
 | Advocate | `agents/advocate.py` | GitHub issue triage, auto-label, draft responses |
 | Productizer | `agents/productizer.py` | Matches datasets to vertical templates, generates MVP plans |
 
-**Agents that need to be built** (high priority):
-- **Marketing Agent**: Monitor HN/Reddit/Twitter for relevant threads, draft responses, generate changelog posts from git diffs, draft blog posts from Productizer templates.
-- **Support Agent**: Extend Advocate — answer common questions from knowledge base, escalate hard ones only.
-- **Telemetry Agent**: Track anonymous usage patterns (with consent), identify popular features, surface churn signals, feed back into Productizer.
-- **Billing/Onboarding Module**: Stripe integration, license key system, usage-based gating (extends existing `utils/usage_tracker.py`).
+**Deferred agent ideas** (explicitly deprioritized — see Current Priorities; do not build without owner direction): Marketing agent, Support agent (extend Advocate), Telemetry agent, Billing/Onboarding module (Stripe + license keys).
 
 ## Key Subsystems
 
@@ -63,7 +59,6 @@ All agents inherit from `BaseAgent` (`agents/base.py`). Communication is via art
 ```
 agents/          — Agent implementations + memory + tools
 catalog/         — Public data source registry + semantic index
-chatbot/         — Intent parsing, decision routing
 config/          — All configuration, feature flags, model allowlist
 Data_Intake/     — Ingestion from S3/API/local
 Integration/     — Semantic merge (auto-join logic)
@@ -82,7 +77,9 @@ storage/         — Local + S3 backends, session DB
 tagging/         — Category management
 tests/           — Test suite (~60 test files)
 tools/           — Alignment drift monitor, dependency checker
-ui/              — Streamlit frontend (dashboard, chat, NL query, data fabric, etc.)
+ui/              — Streamlit frontend. dashboard.py is canonical (v2 shell); chat_logic,
+                   nl_query, action_center, teach_logic, learning_progress, replay_failures
+                   are v1-only surfaces pending re-port (see Current State & Known Gaps)
 utils/           — Logging, security, metrics, safe pickle, usage tracker
 visualization/   — Smart chart selection + rendering
 ```
@@ -116,10 +113,34 @@ python -m catalog.public_data_sources rebuild
 python -m examples.full_demo
 ```
 
+## Current State & Known Gaps (2026-07)
+
+- `ui/dashboard.py` is the promoted v2 page-based shell (commit `7e5e707`; the old
+  `ui/dashboard_v2.py` filename no longer exists). Its Chat page is a deterministic keyword
+  responder — it does **not** yet route through CascadePlanner. The retired v1
+  (`legacy/dashboard_v1.py`) contains the working reference wiring: chat via
+  `chat_logic.cascade_execute`, feedback buttons → InteractionLogger, Action Center
+  (`ui/nl_query.py` RAG code-gen), teach mode (VectorStore), learning-progress panel.
+  Keep v1 in `legacy/` until the port reaches parity.
+- Four parallel NL→analysis paths exist: CascadePlanner (the only one measured by `evals/`),
+  `modeling/llm_dynamic_analyzer.py` (v2 Analyze flow), `ui/nl_query.py` code-gen (unmounted),
+  and v2's keyword chat. Direction: consolidate on CascadePlanner and register the code-gen
+  paths as ToolRegistry tools — see `docs/planner_consolidation_plan.md`.
+- Several learning loops are half-wired (write side without read side, or vice versa):
+  tool weights, learned-pattern `fail_count`, `intent_patterns` table, ExampleStore,
+  interaction ratings, `role_corrections`. Full inventory and wiring plan in
+  `docs/planner_consolidation_plan.md`.
+- `orchestration/orchestrator.py` imports the `chatbot/` module deleted in commit `6967880`
+  — dead code pending removal.
+
 ## Current Priorities
 
 1. Repo hygiene — keep generated artifacts, scratch scripts, and logs out of version control
-2. Consolidate on `ui/dashboard_v2.py` as the single dashboard (v1 retired to `legacy/`)
-3. Planner eval harness (`evals/`) — golden query set run end-to-end against CascadePlanner (`python -m evals`); drive the deterministic pass rate up before adding features
-4. Self-contained HTML report export from analysis results
-5. Explicitly deprioritized for now: new agents, Stripe/billing, marketing/launch work
+2. Consolidate on `ui/dashboard.py` as the single dashboard; port v1's chat/learning wiring
+   into the v2 shell (`legacy/dashboard_v1.py` is the reference implementation)
+3. Planner eval harness (`evals/`) — golden query set run end-to-end against CascadePlanner
+   (`python -m evals`); drive the deterministic pass rate up before adding features
+4. Planner consolidation & contribution measurement — route all NL paths through
+   CascadePlanner and measure each component's lift (`docs/planner_consolidation_plan.md`)
+5. Self-contained HTML report export from analysis results
+6. Explicitly deprioritized for now: new agents, Stripe/billing, marketing/launch work

@@ -84,10 +84,14 @@ class TestWorkflowScenario:
             chart_id = chart_result["data"]["chart_id"]
             logger.info(f"Created chart: {chart_id}")
             
-            # Verify session state
+            # Verify session state. Tools update datasets/charts directly;
+            # session.tool_calls is an audit log written only by the server
+            # dispatch layer (MCPServer._handle_tool_call), which this test
+            # bypasses by calling tool.execute() directly.
             assert dataset_id in session.datasets
             assert chart_id in session.charts
-            assert len(session.tool_calls) == 5
+            assert len(session.datasets) == 1
+            assert len(session.charts) == 1
             
             logger.info("Workflow completed successfully!")
             

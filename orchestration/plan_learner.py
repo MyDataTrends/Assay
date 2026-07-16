@@ -221,10 +221,13 @@ class PlanLearner:
                 execution_time_ms=step.execution_time_ms,
             )
         
-        # 2. Learn pattern from successful execution
+        # 2. Learn pattern from successful execution; on failure, apply
+        # negative feedback so a stale learned pattern stops being suggested.
         if result.success:
             self._learn_pattern(plan, context, resolved_inputs_map)
-        
+        elif plan.metadata.get("plan_source") == "learned":
+            self._record_pattern_failure(plan.intent.value, plan.query)
+
         # 3. Learn new intent pattern from query
         self._learn_intent_pattern(plan.query, plan.intent.value)
         
@@ -313,7 +316,7 @@ class PlanLearner:
         # Check if pattern already exists
         intent = plan.intent.value
         existing = self._find_pattern(intent, query_pattern)
-        
+
         if existing:
             # Update existing pattern
             existing.success_count += 1
@@ -332,8 +335,32 @@ class PlanLearner:
                 self._pattern_cache[intent] = []
             self._pattern_cache[intent].append(pattern)
             existing = pattern
-        
-        # Persist
+
+        self._persist_pattern(existing)
+
+    def _record_pattern_failure(self, intent: str, query: str):
+        """Negative feedback: a plan built from a learned pattern failed.
+
+        Without this, pattern confidence only ever ratchets up and a stale
+        pattern (e.g. after a schema change) keeps being suggested forever.
+        """
+        pattern = self._find_pattern(intent, self._query_to_pattern(query))
+        if pattern is None:
+            return
+        pattern.fail_count += 1
+        pattern.last_used = datetime.now().isoformat()
+        # Mirror of the success update: confidence tracks the observed
+        # success rate with a small penalty, so repeated failures drop the
+        # pattern below the 0.7 suggestion gate.
+        pattern.confidence = max(0.0, pattern.success_rate - 0.05)
+        self._persist_pattern(pattern)
+        logger.info(
+            f"Pattern {pattern.pattern_id} failed (fails={pattern.fail_count}, "
+            f"confidence={pattern.confidence:.2f})"
+        )
+
+    def _persist_pattern(self, pattern: LearnedPattern):
+        """Write a learned pattern to SQLite."""
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.execute("""
@@ -342,16 +369,16 @@ class PlanLearner:
                      success_count, fail_count, confidence, created_at, last_used)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
-                    existing.pattern_id,
-                    existing.intent,
-                    existing.query_pattern,
-                    json.dumps(existing.tool_sequence),
-                    json.dumps(existing.input_mappings),
-                    existing.success_count,
-                    existing.fail_count,
-                    existing.confidence,
-                    existing.created_at,
-                    existing.last_used,
+                    pattern.pattern_id,
+                    pattern.intent,
+                    pattern.query_pattern,
+                    json.dumps(pattern.tool_sequence),
+                    json.dumps(pattern.input_mappings),
+                    pattern.success_count,
+                    pattern.fail_count,
+                    pattern.confidence,
+                    pattern.created_at,
+                    pattern.last_used,
                 ))
                 conn.commit()
         except Exception as e:

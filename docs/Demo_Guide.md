@@ -63,7 +63,7 @@ meta = infer_column_meta(user_data)
 enriched_df, report = rank_and_merge(user_data, meta)
 
 print(f"Added {enriched_df.shape[1] - user_data.shape[1]} columns")
-print(f"Merged with: {report['chosen_table']}")
+print(f"Merged with: {report['merged_tables']}")
 ```
 
 ### 3. Data Quality Scoring

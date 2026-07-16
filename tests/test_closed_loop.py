@@ -7,7 +7,9 @@ import os
 # Ensure project root is in path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from orchestration.cascade_planner import CascadePlanner, Intent, PlanStep, ExecutionPlan
+from orchestration.cascade_planner import (
+    CascadePlanner, Intent, PlanStep, ExecutionPlan, RoutingDecision,
+)
 
 class TestClosedLoop(unittest.TestCase):
     def setUp(self):
@@ -16,10 +18,12 @@ class TestClosedLoop(unittest.TestCase):
         self.context = {"df": self.df}
 
     @patch("orchestration.plan_learner.get_learner")
-    @patch("orchestration.cascade_planner.classify_intent")
+    @patch("orchestration.cascade_planner.classify_intent_detailed")
     def test_plan_from_learned_pattern(self, mock_classify, mock_get_learner):
         # Setup mocks
-        mock_classify.return_value = (Intent.VISUALIZE, 0.8)
+        mock_classify.return_value = RoutingDecision(
+            intent=Intent.VISUALIZE, confidence=0.8, method="regex"
+        )
         
         mock_learner = MagicMock()
         mock_get_learner.return_value = mock_learner
@@ -51,10 +55,12 @@ class TestClosedLoop(unittest.TestCase):
         mock_learner.get_suggested_plan.assert_called_once_with(Intent.VISUALIZE.value, query)
 
     @patch("orchestration.plan_learner.get_learner")
-    @patch("orchestration.cascade_planner.classify_intent")
+    @patch("orchestration.cascade_planner.classify_intent_detailed")
     def test_fallback_when_no_pattern(self, mock_classify, mock_get_learner):
         # Setup mocks
-        mock_classify.return_value = (Intent.UNKNOWN, 0.5)
+        mock_classify.return_value = RoutingDecision(
+            intent=Intent.UNKNOWN, confidence=0.5, method="default"
+        )
         
         mock_learner = MagicMock()
         mock_get_learner.return_value = mock_learner
