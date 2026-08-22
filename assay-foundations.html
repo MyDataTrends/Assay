@@ -1,0 +1,1023 @@
+<title>Assay Foundations</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+/* ── tokens ───────────────────────────────────────── */
+:root {
+  --bg:              #F0F2F5;
+  --surface:         #FFFFFF;
+  --surface-alt:     #E8EBF0;
+  --text-primary:    #141820;
+  --text-secondary:  #4E5A6B;
+  --text-tertiary:   #8892A0;
+  --accent:          #C4773A;
+  --accent-subtle:   rgba(196,119,58,0.09);
+  --accent-text:     #A35E26;
+  --border:          #D0D6E0;
+  --border-strong:   #B4BCCC;
+  --verified-bg:     rgba(56,114,82,0.12);
+  --verified:        #2E7A52;
+  --confound:        #906420;
+  --tag-bg:          #E4E8F0;
+  --tag-text:        #4A5568;
+  --tick:            #C4CAD8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:              #0D1117;
+    --surface:         #141B26;
+    --surface-alt:     #1C2333;
+    --text-primary:    #DDE2EC;
+    --text-secondary:  #6E7E94;
+    --text-tertiary:   #404E62;
+    --accent:          #D4894A;
+    --accent-subtle:   rgba(212,137,74,0.10);
+    --accent-text:     #D4894A;
+    --border:          #222D3E;
+    --border-strong:   #2E3D52;
+    --verified-bg:     rgba(60,130,90,0.14);
+    --verified:        #4DA872;
+    --confound:        #C09040;
+    --tag-bg:          #1C2333;
+    --tag-text:        #6E7E94;
+    --tick:            #1E2A3A;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg:              #0D1117;
+  --surface:         #141B26;
+  --surface-alt:     #1C2333;
+  --text-primary:    #DDE2EC;
+  --text-secondary:  #6E7E94;
+  --text-tertiary:   #404E62;
+  --accent:          #D4894A;
+  --accent-subtle:   rgba(212,137,74,0.10);
+  --accent-text:     #D4894A;
+  --border:          #222D3E;
+  --border-strong:   #2E3D52;
+  --verified-bg:     rgba(60,130,90,0.14);
+  --verified:        #4DA872;
+  --confound:        #C09040;
+  --tag-bg:          #1C2333;
+  --tag-text:        #6E7E94;
+  --tick:            #1E2A3A;
+}
+
+/* ── reset ────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  display: flex;
+  min-height: 100vh;
+}
+
+/* ── sidebar — always dark ────────────────────────── */
+.sidebar {
+  width: 228px;
+  flex-shrink: 0;
+  background: #0A0E15;
+  position: fixed;
+  top: 0; left: 0; bottom: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #161E2C;
+  z-index: 200;
+}
+
+.sidebar-mark {
+  padding: 28px 24px 22px;
+  border-bottom: 1px solid #161E2C;
+}
+
+.sidebar-wordmark {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 22px;
+  font-weight: 500;
+  color: #CDD4E0;
+  letter-spacing: -0.015em;
+  display: block;
+}
+
+.sidebar-sub {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #2E3D52;
+  display: block;
+  margin-top: 5px;
+}
+
+.sidebar-nav { padding: 18px 0 32px; flex: 1; }
+
+.nav-group {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #1E2A3A;
+  padding: 14px 24px 5px;
+  display: block;
+}
+
+.sidebar-nav a {
+  display: block;
+  padding: 6px 24px;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #4A5E74;
+  text-decoration: none;
+  border-left: 2px solid transparent;
+  transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+
+.sidebar-nav a:hover {
+  color: #C8A878;
+  background: rgba(212,137,74,0.05);
+  border-left-color: rgba(212,137,74,0.25);
+}
+
+.sidebar-nav a.active {
+  color: #D4894A;
+  border-left-color: #D4894A;
+  background: rgba(212,137,74,0.07);
+}
+
+.sidebar-nav a.sub {
+  padding-left: 36px;
+  font-size: 11.5px;
+  color: #2E3D52;
+}
+
+.sidebar-nav a.sub:hover {
+  color: #C8A878;
+  background: rgba(212,137,74,0.04);
+}
+
+.sidebar-nav a.sub.active { color: #D4894A; }
+
+/* ── main content ─────────────────────────────────── */
+.main {
+  margin-left: 228px;
+  flex: 1;
+  max-width: 900px;
+}
+
+.section {
+  padding: 60px 60px 56px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section:last-child { border-bottom: none; }
+
+/* ── ticker rule ──────────────────────────────────── */
+.ticker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.ticker-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ticker-track {
+  flex: 1;
+  height: 12px;
+  position: relative;
+}
+
+.ticker-track::before {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  top: 5px;
+  height: 1px;
+  background: var(--border);
+}
+
+.ticker-track::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0;
+  top: 2px;
+  height: 10px;
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--tick) 0, var(--tick) 1px,
+    transparent 1px, transparent 24px
+  );
+}
+
+/* ── type scale ───────────────────────────────────── */
+h1 {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 44px;
+  font-weight: 300;
+  line-height: 1.13;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+h2 {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+h3 {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+}
+
+/* ── vision ───────────────────────────────────────── */
+.vision-body {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 18px;
+  font-weight: 300;
+  line-height: 1.75;
+  color: var(--text-primary);
+  max-width: 660px;
+  margin-top: 24px;
+}
+
+.vision-body + .vision-body { margin-top: 18px; }
+
+.vision-body em {
+  font-style: italic;
+  color: var(--accent-text);
+}
+
+.vision-pull {
+  margin-top: 36px;
+  padding: 18px 24px;
+  background: var(--accent-subtle);
+  border-left: 2px solid var(--accent);
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 15.5px;
+  font-style: italic;
+  font-weight: 300;
+  color: var(--text-primary);
+  line-height: 1.7;
+  max-width: 580px;
+}
+
+/* ── assay loop ───────────────────────────────────── */
+.loop {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin-top: 32px;
+  overflow-x: auto;
+}
+
+.loop-step {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 150px;
+  position: relative;
+}
+
+.loop-step::after {
+  content: '→';
+  position: absolute;
+  right: -14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--border-strong);
+  font-size: 13px;
+  z-index: 1;
+}
+
+.loop-step:last-child::after { display: none; }
+
+.loop-num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--text-tertiary);
+}
+
+.loop-name {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--accent-text);
+  letter-spacing: -0.01em;
+}
+
+.loop-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+/* ── postures ─────────────────────────────────────── */
+.posture-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 32px;
+}
+
+.posture {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 0 36px;
+  padding: 22px 28px;
+  position: relative;
+  transition: border-color 0.14s;
+}
+
+.posture-accent {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.posture:hover .posture-accent { opacity: 1; }
+.posture:hover { border-color: var(--border-strong); }
+
+.p-name {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.p-trigger {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--text-secondary);
+  margin-top: 5px;
+  line-height: 1.4;
+}
+
+.p-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: center;
+}
+
+.p-field {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 12.5px;
+}
+
+.p-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  width: 76px;
+  flex-shrink: 0;
+  padding-top: 2px;
+  line-height: 1.4;
+}
+
+.p-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.tag {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  background: var(--tag-bg);
+  color: var(--tag-text);
+  border: 1px solid var(--border);
+}
+
+.p-val {
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* ── ADR log ──────────────────────────────────────── */
+.adr-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 32px;
+}
+
+.adr {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 24px 28px;
+}
+
+.adr-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.adr-num {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-tertiary);
+}
+
+.adr-badge {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  background: var(--verified-bg);
+  color: var(--verified);
+  border: 1px solid rgba(60,130,90,0.2);
+}
+
+.adr-title {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 16.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.3;
+  margin-bottom: 14px;
+  text-wrap: balance;
+}
+
+.adr-row { margin-top: 10px; }
+
+.adr-row-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  margin-bottom: 3px;
+}
+
+.adr-row p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-width: 640px;
+}
+
+/* ── glossary ─────────────────────────────────────── */
+.gloss-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-top: 32px;
+}
+
+.gloss-entry {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 18px 20px;
+}
+
+.gloss-term {
+  font-family: 'Spectral', Georgia, serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.gloss-def {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+/* ── responsive ───────────────────────────────────── */
+@media (max-width: 780px) {
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+  .section { padding: 40px 24px; }
+  h1 { font-size: 32px; }
+  .posture { grid-template-columns: 1fr; gap: 14px; }
+  .gloss-grid { grid-template-columns: 1fr; }
+  .loop { grid-template-columns: 1fr 1fr; }
+  .loop-step::after { display: none; }
+}
+
+@media (max-width: 520px) {
+  .loop { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .posture-accent { transition: none; }
+  .posture { transition: none; }
+}
+</style>
+
+<nav class="sidebar" aria-label="Section navigation">
+  <div class="sidebar-mark">
+    <span class="sidebar-wordmark">Assay</span>
+    <span class="sidebar-sub">Product Foundations</span>
+  </div>
+  <div class="sidebar-nav">
+    <span class="nav-group">Vision</span>
+    <a href="#vision">Product Vision</a>
+    <a href="#loop">The Assay Loop</a>
+    <a href="#postures">Research Postures</a>
+    <span class="nav-group">Architecture</span>
+    <a href="#adrs">Decision Log</a>
+    <a class="sub" href="#adr-001">001 · Persona Context</a>
+    <a class="sub" href="#adr-002">002 · Artifact First</a>
+    <a class="sub" href="#adr-003">003 · Epistemic Mediator</a>
+    <a class="sub" href="#adr-004">004 · Notebook Format</a>
+    <a class="sub" href="#adr-005">005 · Warn Not Block</a>
+    <a class="sub" href="#adr-006">006 · Knowledge Web</a>
+    <a class="sub" href="#adr-007">007 · Amplifier Principle</a>
+    <span class="nav-group">Reference</span>
+    <a href="#glossary">Glossary</a>
+  </div>
+</nav>
+
+<main class="main">
+
+  <section class="section" id="vision">
+    <div class="ticker">
+      <span class="ticker-label">Product Vision</span>
+      <div class="ticker-track"></div>
+    </div>
+    <h1>Mine the evidence.<br>Earn the claim.</h1>
+
+    <p class="vision-body">
+      Assay is a research-to-persuasion platform for data-curious decision-makers. It discovers,
+      ingests, and semantically classifies data from the world — automatically connecting to known
+      sources, reducing the knowledge gap between a question and the data that answers it. It
+      cross-references findings against known patterns, assesses the fit between evidence and claim,
+      and distills what is real into <em>trustworthy artifacts</em>.
+    </p>
+    <p class="vision-body">
+      The system does not flatter your thesis. Like a metallurgical assay, it tells you what is
+      actually in the ore — including when the grade is lower than you hoped. That honesty is what
+      makes the artifact persuasive to the person who receives it. Every analysis becomes a node.
+      Documented limitations become retrieval hooks. The knowledge compounds.
+    </p>
+    <blockquote class="vision-pull">
+      A tool makes work easier, but it is still work. The more that is put in, the more that comes out.
+    </blockquote>
+  </section>
+
+  <section class="section" id="loop">
+    <div class="ticker">
+      <span class="ticker-label">The Assay Loop</span>
+      <div class="ticker-track"></div>
+    </div>
+    <h2>Four stages, one through-line</h2>
+    <p style="margin-top:12px; color:var(--text-secondary); font-size:13.5px; max-width:560px; line-height:1.65;">
+      Every interaction — from a single chat query to a multi-session investigation — moves through
+      the same four stages. Features are justified by the stage they serve. A feature that cannot
+      be mapped to a stage should be questioned.
+    </p>
+
+    <div class="loop">
+      <div class="loop-step">
+        <span class="loop-num">01</span>
+        <span class="loop-name">Mine</span>
+        <span class="loop-desc">Discover and ingest data from the world. Semantic classification identifies data type and surfaces linkages to known connectors and patterns. Reduces the knowledge gap between question and evidence.</span>
+      </div>
+      <div class="loop-step">
+        <span class="loop-num">02</span>
+        <span class="loop-name">Verify</span>
+        <span class="loop-desc">Cross-reference findings against known benchmarks. Assess epistemic fit — how well the available data addresses the question being asked. Flag confounds, coverage gaps, and proxy weaknesses.</span>
+      </div>
+      <div class="loop-step">
+        <span class="loop-num">03</span>
+        <span class="loop-name">Distill</span>
+        <span class="loop-desc">Notebook-format artifact with embedded commentary, epistemic assessments, and confound tags. Every limitation documented becomes a future retrieval hook. The knowledge web forms here.</span>
+      </div>
+      <div class="loop-step">
+        <span class="loop-num">04</span>
+        <span class="loop-name">Persuade</span>
+        <span class="loop-desc">Presentation Builder extracts thesis, strongest evidence, and key visuals into a format calibrated for decision-makers. Linked back to the source notebook for those who want the methodology.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="postures">
+    <div class="ticker">
+      <span class="ticker-label">Research Postures</span>
+      <div class="ticker-track"></div>
+    </div>
+    <h2>Five ways people come to a question</h2>
+    <p style="margin-top:12px; color:var(--text-secondary); font-size:13.5px; max-width:580px; line-height:1.65;">
+      Personas are defined by research posture — what the user is trying to do right now — not by
+      job title. Posture is inferred from chat intent and can shift within a session. Each posture
+      carries a default connector set, a natural artifact format, and a typical audience.
+    </p>
+
+    <div class="posture-stack">
+
+      <div class="posture">
+        <div class="posture-accent"></div>
+        <div>
+          <div class="p-name">The Validator</div>
+          <div class="p-trigger">"I have a thesis. Stress-test it."</div>
+        </div>
+        <div class="p-right">
+          <div class="p-field">
+            <span class="p-label">Primary Q</span>
+            <span class="p-val">Is my belief actually supported by what the data shows?</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Connectors</span>
+            <div class="p-tags"><span class="tag">FRED</span><span class="tag">SEC EDGAR</span><span class="tag">Census Bureau</span></div>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Artifact</span>
+            <span class="p-val">Research notebook with cited evidence and epistemic fit score</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Audience</span>
+            <span class="p-val">Self, then investors or leadership requiring justification</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="posture">
+        <div class="posture-accent"></div>
+        <div>
+          <div class="p-name">The Explorer</div>
+          <div class="p-trigger">"I don't know what I don't know."</div>
+        </div>
+        <div class="p-right">
+          <div class="p-field">
+            <span class="p-label">Primary Q</span>
+            <span class="p-val">What patterns emerge from this domain I haven't yet considered?</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Connectors</span>
+            <div class="p-tags"><span class="tag">FRED</span><span class="tag">World Bank</span><span class="tag">Open Data APIs</span></div>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Artifact</span>
+            <span class="p-val">Discovery report — surfaced patterns with confidence levels</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Audience</span>
+            <span class="p-val">Self first; later a team or collaborator</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="posture">
+        <div class="posture-accent"></div>
+        <div>
+          <div class="p-name">The Monitor</div>
+          <div class="p-trigger">"Tell me when things change."</div>
+        </div>
+        <div class="p-right">
+          <div class="p-field">
+            <span class="p-label">Primary Q</span>
+            <span class="p-val">Are the indicators I care about moving in ways that affect my position?</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Connectors</span>
+            <div class="p-tags"><span class="tag">FRED time series</span><span class="tag">BLS</span><span class="tag">Commodity feeds</span></div>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Artifact</span>
+            <span class="p-val">Dashboard / alert summary with trend narrative</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Audience</span>
+            <span class="p-val">Self, stakeholders requiring periodic updates</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="posture">
+        <div class="posture-accent"></div>
+        <div>
+          <div class="p-name">The Benchmarker</div>
+          <div class="p-trigger">"How does my situation compare?"</div>
+        </div>
+        <div class="p-right">
+          <div class="p-field">
+            <span class="p-label">Primary Q</span>
+            <span class="p-val">Am I seeing a local pattern or a market-wide one?</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Connectors</span>
+            <div class="p-tags"><span class="tag">Census Bureau</span><span class="tag">BLS</span><span class="tag">Industry surveys</span></div>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Artifact</span>
+            <span class="p-val">Comparative brief with peer context and positioning</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Audience</span>
+            <span class="p-val">Leadership, boards, clients</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="posture">
+        <div class="posture-accent"></div>
+        <div>
+          <div class="p-name">The Storyteller</div>
+          <div class="p-trigger">"I need to explain this to someone."</div>
+        </div>
+        <div class="p-right">
+          <div class="p-field">
+            <span class="p-label">Primary Q</span>
+            <span class="p-val">How do I translate research findings into a persuasive narrative?</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Connectors</span>
+            <div class="p-tags"><span class="tag">Whatever prior analysis used</span></div>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Artifact</span>
+            <span class="p-val">Presentation Builder output — Jupyter-sourced visuals + narrative</span>
+          </div>
+          <div class="p-field">
+            <span class="p-label">Audience</span>
+            <span class="p-val">Decision-makers, boards, clients, public</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="section" id="adrs">
+    <div class="ticker">
+      <span class="ticker-label">Architecture Decision Log</span>
+      <div class="ticker-track"></div>
+    </div>
+    <h2>Decisions made and why</h2>
+    <p style="margin-top:12px; color:var(--text-secondary); font-size:13.5px; max-width:560px; line-height:1.65;">
+      Each entry records what was chosen, what was considered and rejected, and what the choice commits
+      the product to. Status: <span style="font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--verified); letter-spacing:0.08em;">ACCEPTED</span>
+    </p>
+
+    <div class="adr-stack">
+
+      <div class="adr" id="adr-001">
+        <div class="adr-head">
+          <span class="adr-num">ADR-001</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">Persona as first-class execution context</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>User persona is stored as a structured, MCP-compatible schema and injected into every query, routing decision, and artifact generation step — not only the UI layer. Connector prioritization, insight framing, artifact format, and confidence communication all derive from persona context. Posture is inferred from chat intent when not explicitly declared; onboarding is a modality, not a gate.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Rejected alternatives</div>
+          <p>No personas, one-size-fits-all inference. Personas as display filter only, not part of the routing or generation path.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>Every subsystem that produces output must accept persona context as an input. A query without persona context should degrade gracefully rather than fail, but the default experience improves the more context is present.</p>
+        </div>
+      </div>
+
+      <div class="adr" id="adr-002">
+        <div class="adr-head">
+          <span class="adr-num">ADR-002</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">Artifact is the primary deliverable, not the analysis</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>The product is measured by the quality of what leaves Assay in someone else's hands. Analysis is infrastructure; the artifact is the product. Every feature decision traces back to one of the four Assay Loop stages.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>Target audience context is a day-one concern, not v2. The artifact builder is a first-class surface, not an export button. A feature that produces better analysis but does not improve the artifact needs a strong argument to exist.</p>
+        </div>
+      </div>
+
+      <div class="adr" id="adr-003">
+        <div class="adr-head">
+          <span class="adr-num">ADR-003</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">LLM as epistemic mediator, not analysis engine</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>The LLM's primary job in the artifact phase is to assess the fit between the user's question, the available data, and the confidence of the claim being built. Overclaiming prevention is a first-class feature. The system surfaces concerns in conversation and embeds them in the artifact.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>Warnings must be specific and auditable — citing the exact data coverage gap, time range mismatch, or proxy weakness. A generic low-confidence badge earns nothing and trains users to ignore it. The artifact builder exposes epistemic fit assessment before finalization.</p>
+        </div>
+      </div>
+
+      <div class="adr" id="adr-004">
+        <div class="adr-head">
+          <span class="adr-num">ADR-004</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">Notebook as canonical research format; Presentation Builder as distillation layer</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>The primary artifact is a Jupyter-style notebook: code cells, commentary, embedded epistemic assessments, confound tags. The Presentation Builder is a separate sub-tool that extracts the persuasive subset — thesis, strongest evidence, key visuals — calibrated for decision-makers. The link between them is preserved.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>CascadePlanner already generates executable Python per step. "Export as Jupyter notebook" is structurally near-free: each plan step maps to a cell. The Presentation Builder is a v1 milestone, not an afterthought export format.</p>
+        </div>
+      </div>
+
+      <div class="adr" id="adr-005">
+        <div class="adr-head">
+          <span class="adr-num">ADR-005</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">Warn, never block</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>Epistemic concerns surface as conversation and embedded notebook commentary. They are never blocking gates. User agency over their own data and framing is absolute.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>Warnings serve and build trust only when specific. A warning the user can verify against their own understanding of the data is respected. One that cannot be verified or acted on is dismissed — and the system loses credibility for all future warnings.</p>
+        </div>
+      </div>
+
+      <div class="adr" id="adr-006">
+        <div class="adr-head">
+          <span class="adr-num">ADR-006</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">Project-scoped knowledge web with opt-in cross-domain library</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>The knowledge web — artifacts, confound tags, finding connections — is scoped to a project. A separate meta-layer library indexes published findings and confounds across all projects and surfaces them as opt-in context when semantically relevant to a current analysis.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Rejected alternatives</div>
+          <p>Global knowledge web with automatic cross-project connections (contamination risk; domain findings taint unrelated analyses without invitation). No cross-project learning (wastes the platform's compound value).</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>The meta-layer library is the platform's network-effects asset: more usage → richer index → better cross-domain connections. Anonymization rules for published findings are a day-one requirement, not a compliance afterthought.</p>
+        </div>
+      </div>
+
+      <div class="adr" id="adr-007">
+        <div class="adr-head">
+          <span class="adr-num">ADR-007</span>
+          <span class="adr-badge">Accepted</span>
+        </div>
+        <div class="adr-title">Automated web-building; the amplifier principle</div>
+        <div class="adr-row">
+          <div class="adr-row-label">Decision</div>
+          <p>Connections between confound tags and later findings are built automatically via semantic retrieval. Assay can add editorial annotations — its own assessment of a confound's relevance and impact — distinct from user commentary. Chat context improves output quality; design creates affordances that make providing context feel like leverage, not obligation.</p>
+        </div>
+        <div class="adr-row">
+          <div class="adr-row-label">Consequence</div>
+          <p>Onboarding must communicate the amplifier principle honestly: Assay amplifies invested effort; it does not replace it. A feature that produces confident-looking output from zero context is an anti-pattern and should be treated as a product defect, not a feature.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="section" id="glossary">
+    <div class="ticker">
+      <span class="ticker-label">Glossary</span>
+      <div class="ticker-track"></div>
+    </div>
+    <h2>Shared language</h2>
+    <p style="margin-top:12px; color:var(--text-secondary); font-size:13.5px; max-width:560px; line-height:1.65;">
+      Terms used in product decisions, architecture, and the codebase. When a term here conflicts
+      with casual usage, these definitions take precedence.
+    </p>
+
+    <div class="gloss-grid">
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Amplifier Principle</div>
+        <div class="gloss-def">Assay amplifies invested effort; it does not replace it. Depth of output correlates with depth of input. Governs feature design: affordances that make it easy to provide context are high-priority. Features that produce confident-looking output from no context are anti-patterns.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Artifact</div>
+        <div class="gloss-def">A durable, versioned output produced by an analysis run — a notebook, comparative brief, dashboard, or Presentation Builder export. Every artifact becomes a node in the knowledge web. Its confound tags become retrieval hooks for future analyses.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">The Assay Loop</div>
+        <div class="gloss-def">The four-stage pipeline every interaction moves through: Mine → Verify → Distill → Persuade. Features are justified by the stage they serve. A feature that does not map to a stage should be questioned.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Confound Tag</div>
+        <div class="gloss-def">An annotation on a finding or data cell noting a known limitation or alternative explanation. Not merely a caveat — it becomes a retrieval hook. When a later analysis surfaces evidence bearing on the confound, Assay can surface the connection. The mechanism by which a one-off analysis joins the knowledge web.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Cross-Domain Insight</div>
+        <div class="gloss-def">A finding surfaced from the meta-layer library because of semantic relevance to the current question, despite originating in a different project or domain. Always opt-in. Behavioral economics surfacing in a finance project is a feature; appearing without invitation is a product failure.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Editorial Annotation</div>
+        <div class="gloss-def">Platform-provided commentary on a confound or finding connection — Assay's assessment of the connection's strength and relevance. Distinct from user commentary. Represents the product's curatorial voice, not the user's, and should be clearly attributed as such.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Epistemic Fit</div>
+        <div class="gloss-def">The assessed relationship between a user's question, the available data, and the strength of the claim that data can support. High fit: well-matched data, relevant time period, sufficient sample. Low fit: weak proxy, coverage gaps, or a question wider than what the data can answer.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Knowledge Web</div>
+        <div class="gloss-def">The graph of artifacts, findings, and confound tags that accumulates over time within a project. A one-off analysis becomes a node; its documented confounds become edges; future analyses that address those confounds extend the graph. The mechanism by which Assay earns compounding value over time.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Meta-Layer Library</div>
+        <div class="gloss-def">A platform-level indexed store of published findings and confounds drawn from all projects, appropriately anonymized. Surfaced as opt-in cross-domain context when semantically relevant. The platform's network-effects asset: more usage → richer index → better cross-domain connections.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Persona</div>
+        <div class="gloss-def">Structured user context stored as an MCP-compatible schema and injected into every query, routing decision, and artifact generation step. Includes research posture, domain context, and typical audience. Inferred from chat conversation when not explicitly declared.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Presentation Builder</div>
+        <div class="gloss-def">A distillation sub-tool that extracts thesis, strongest evidence, and key visuals from a research notebook into a format calibrated for decision-making audiences. Output links back to the source notebook. Not a replacement for the notebook — a translation of it for a specific audience.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Research Posture</div>
+        <div class="gloss-def">The mode a user is operating in right now: Validator, Explorer, Monitor, Benchmarker, or Storyteller. Defined by what they are trying to do, not who they are. Inferred from chat intent; can shift within a session. Shapes connector priorities, default artifact format, and confidence framing.</div>
+      </div>
+
+      <div class="gloss-entry">
+        <div class="gloss-term">Target Audience</div>
+        <div class="gloss-def">The intended reader of an artifact — distinct from the user's own persona. Inferred from chat intent and query framing, not declared upfront. Shapes artifact language, confidence projection, and format. A board-audience artifact and a collaborator-audience artifact are different objects even when they describe the same finding.</div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function() {
+  const sections = document.querySelectorAll('section[id], .adr[id]');
+  const links = document.querySelectorAll('.sidebar-nav a[href^="#"]');
+
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const id = entry.target.id;
+        links.forEach(link => {
+          link.classList.toggle('active', link.getAttribute('href') === `#${id}`);
+        });
+      }
+    });
+  }, { rootMargin: '-15% 0px -70% 0px', threshold: 0 });
+
+  sections.forEach(s => observer.observe(s));
+})();
+</script>
