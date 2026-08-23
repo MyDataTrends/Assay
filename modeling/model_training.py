@@ -65,6 +65,38 @@ def get_model_explanations(model, X):
     return explanations
 
 
+class TextModel:
+    """Picklable wrapper around the trained estimator.
+
+    Must live at module level: OutputGenerator persists the trained model via
+    pickle, which cannot serialize classes defined inside a function.
+    """
+
+    def __init__(self, model):
+        self.model = model
+        self.training_warnings = None
+
+    def _transform(self, texts):
+        if not isinstance(texts, list):
+            texts = [texts]
+        df = pd.DataFrame({"text_column": texts})
+        try:
+            df["text_column"] = (
+                df["text_column"].astype(str).str.extract(r"(\d+)").astype(float).fillna(0).astype(int)
+            )
+        except:
+            df["text_column"] = 0
+        return df
+
+    def predict(self, X):
+        # Pass-through for DataFrame inputs (standard pipeline usage)
+        if isinstance(X, pd.DataFrame):
+            return self.model.predict(X)
+        # Otherwise, support simple text inputs for convenience
+        df = self._transform(X)
+        return self.model.predict(df)
+
+
 def train_model(X, y, datalake_dfs):
     """Train a model with resilient preprocessing - tries multiple strategies on failure."""
     import numpy as np
@@ -194,32 +226,8 @@ def train_model(X, y, datalake_dfs):
     if model is None:
         raise ValueError(f"All model training strategies failed: {training_errors}")
 
-    class TextModel:
-        def __init__(self, model):
-            self.model = model
-            self.training_warnings = training_errors if training_errors else None
-
-        def _transform(self, texts):
-            if not isinstance(texts, list):
-                texts = [texts]
-            df = pd.DataFrame({"text_column": texts})
-            try:
-                df["text_column"] = (
-                    df["text_column"].astype(str).str.extract(r"(\d+)").astype(float).fillna(0).astype(int)
-                )
-            except:
-                df["text_column"] = 0
-            return df
-
-        def predict(self, X):
-            # Pass-through for DataFrame inputs (standard pipeline usage)
-            if isinstance(X, pd.DataFrame):
-                return self.model.predict(X)
-            # Otherwise, support simple text inputs for convenience
-            df = self._transform(X)
-            return self.model.predict(df)
-
     text_model = TextModel(model)
+    text_model.training_warnings = training_errors if training_errors else None
     
     # Get explanations with error handling
     try:

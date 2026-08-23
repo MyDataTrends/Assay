@@ -1,5 +1,5 @@
 from __future__ import annotations
-from __future__ import annotations
+
 from pathlib import Path
 
 from storage.get_backend import backend
@@ -23,23 +23,8 @@ from utils.logging import configure_logging
 import pandas as pd
 
 from orchestration.workflow_manager import WorkflowManager
-import json
-from orchestration.orchestrator import orchestrate_dashboard
 
 configure_logging()
-
-import warnings
-
-warnings.warn(
-    "orchestrate_workflow is deprecated and will be removed in a future release. "
-    "Please migrate to the Cascade Planner architecture.\n"
-    "Migration Guide:\n"
-    "- orchestrate_dashboard() -> orchestration.cascade_planner.cascade_execute()\n"
-    "- metadata_parser heuristics -> orchestration.tool_registry._handle_data_profiler()\n"
-    "- intent classification -> orchestration.classify_intent()",
-    DeprecationWarning,
-    stacklevel=2,
-)
 
 def orchestrate_workflow(
     user_id: str | None = None,
@@ -117,9 +102,11 @@ def orchestrate_workflow(
 
 def run_workflow(data: pd.DataFrame, target: str = None):
     """
-    UI-friendly shim around the core `orchestrate_workflow` engine.
+    UI entry point for "Start Analysis".
 
-    Uses LLM-powered dynamic analysis when available, with multiple fallback strategies.
+    Runs the full WorkflowManager pipeline (preprocess -> enrich -> model
+    sweep -> outputs) and falls back to descriptive statistics if the
+    pipeline cannot produce a result.
 
     Args:
         data (pd.DataFrame): The input dataset for processing.
@@ -130,41 +117,13 @@ def run_workflow(data: pd.DataFrame, target: str = None):
     """
     import uuid
     from datetime import datetime
-    
+
     run_id = str(uuid.uuid4())[:8]
     errors_encountered = []
-    
-    # Strategy 1: Try LLM-powered dynamic analysis (most adaptive)
+
+    # Strategy 1: full WorkflowManager pipeline
     try:
-        from modeling.llm_dynamic_analyzer import dynamic_analyze
-        logging.info("Attempting LLM-powered dynamic analysis")
-        result = dynamic_analyze(data, target)
-        
-        if result and result.get('analysis_type') != 'error':
-            # Enhance result with standard fields
-            result['run_id'] = run_id
-            result['timestamp'] = datetime.now().isoformat()
-            result['rows'] = len(data)
-            result['columns'] = len(data.columns)
-            
-            # Convert model info to serializable format
-            if result.get('model'):
-                result['model_info'] = {
-                    'type': type(result['model']).__name__,
-                    'explanations': result.get('feature_importance', {}),
-                }
-            
-            logging.info(f"LLM dynamic analysis succeeded: {result.get('analysis_type')}")
-            return result
-        else:
-            errors_encountered.append(f"LLM analysis returned error: {result.get('insights', [])}")
-    except Exception as e:
-        errors_encountered.append(f"LLM dynamic analysis failed: {e}")
-        logging.warning(f"LLM dynamic analysis failed: {e}")
-    
-    # Strategy 2: Try standard orchestrate_workflow
-    try:
-        logging.info("Attempting standard orchestrate_workflow")
+        logging.info("Start Analysis: invoking WorkflowManager pipeline (run_id=%s)", run_id)
         user_id = "local_user"
         file_name = "local_upload.csv"
         user_dir = Path("local_data") / "User_Data" / user_id
@@ -173,23 +132,29 @@ def run_workflow(data: pd.DataFrame, target: str = None):
         csv_path = user_dir / file_name
         data.to_csv(csv_path, index=False)
 
+        # Note: run_id is deliberately NOT forwarded here — DataPreprocessor.run()
+        # interprets a run_id as "re-run of a stored prior run" and gates it by tier.
         result = orchestrate_workflow(
             user_id=user_id,
             file_name=file_name,
             datalake_dfs={file_name: data},
             target_column=target,
         )
-        
+
         if result and not result.get('error'):
-            logging.info("Standard workflow succeeded")
+            result.setdefault('run_id', run_id)
+            result.setdefault('timestamp', datetime.now().isoformat())
+            result.setdefault('rows', len(data))
+            result.setdefault('columns', len(data.columns))
+            logging.info("WorkflowManager pipeline succeeded")
             return result
         else:
-            errors_encountered.append(f"Standard workflow error: {result.get('error')}")
+            errors_encountered.append(f"WorkflowManager error: {result.get('error') if result else 'empty result'}")
     except Exception as e:
-        errors_encountered.append(f"Standard workflow failed: {e}")
-        logging.warning(f"Standard workflow failed: {e}")
-    
-    # Strategy 3: Minimal fallback - just return descriptive stats
+        errors_encountered.append(f"WorkflowManager failed: {e}")
+        logging.warning(f"WorkflowManager failed: {e}")
+
+    # Strategy 2: Minimal fallback - just return descriptive stats
     try:
         logging.info("Using minimal fallback analysis")
         
