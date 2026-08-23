@@ -693,8 +693,18 @@ def render_results():
         """, unsafe_allow_html=True)
     
     with col3:
-        metrics = result.get("metrics", {})
-        score = metrics.get("score") or metrics.get("accuracy") or metrics.get("r2")
+        # WorkflowManager nests metrics per attempt ({"semantic_merge": {...}}),
+        # while the fallback paths return them flat. Flatten one level so the
+        # score card and the metrics table work for both shapes.
+        raw_metrics = result.get("metrics", {}) or {}
+        metrics = {}
+        for key, value in raw_metrics.items():
+            if isinstance(value, dict):
+                metrics.update({k: v for k, v in value.items()
+                                if isinstance(v, (int, float))})
+            elif isinstance(value, (int, float)):
+                metrics[key] = value
+        score = metrics.get("accuracy") or metrics.get("score") or metrics.get("r2")
         score_display = f"{score:.1%}" if score and score <= 1 else (f"{score:.2f}" if score else "N/A")
         st.markdown(f"""
         <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); 
