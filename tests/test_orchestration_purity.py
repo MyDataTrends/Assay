@@ -82,7 +82,7 @@ def test_output_generator_leaves_streamlit_loaded(monkeypatch, tmp_path):
     The dashboard runs inside streamlit; removing the module from sys.modules
     breaks the live app on its next rerun.
     """
-    import streamlit  # noqa: F401 - the point is that it stays imported
+    import streamlit
 
     monkeypatch.setenv("LOCAL_DATA_DIR", str(tmp_path))
     OutputGenerator().generate(
