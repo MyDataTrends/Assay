@@ -525,6 +525,21 @@ def render_analyze():
         3. Select and train the best model
         4. Generate insights and explanations
         """)
+
+        # Knowledge web (P2-3): prior confounds recorded for this project/data
+        try:
+            from orchestration.confound_tags import get_confound_store
+            _proj_id = st.session_state.get("active_project_id")
+            if _proj_id:
+                _prior = get_confound_store().get_tags(
+                    _proj_id, domain=st.session_state.get("data_name"), limit=5)
+                if _prior:
+                    with st.expander(f"📌 Prior confounds in this project ({len(_prior)})",
+                                     expanded=True):
+                        for _t in _prior:
+                            st.markdown(f"- **[{_t['severity']}]** {_t['description']}")
+        except Exception:
+            pass
         
         if st.button("🚀 Start Analysis", type="primary"):
             with st.spinner("Analyzing your data... This may take a moment."):
@@ -560,9 +575,10 @@ def render_analyze():
                     # Persist as a project artifact when a project is active
                     _proj_id = st.session_state.get("active_project_id")
                     if _proj_id:
+                        _artifact_id = None
                         try:
                             from storage.project_store import get_project_store
-                            get_project_store().add_artifact(
+                            _artifact_id = get_project_store().add_artifact(
                                 _proj_id,
                                 "analysis_result",
                                 f"Analysis — {st.session_state.get('data_name', 'dataset')}",
@@ -572,6 +588,24 @@ def render_analyze():
                             st.caption("💾 Saved to project history.")
                         except Exception as _e:
                             st.caption(f"Could not save to project: {_e}")
+
+                        # Auto confound tags from quality signals (P2-3)
+                        try:
+                            from orchestration.confound_tags import (
+                                auto_tags_from_result, get_confound_store)
+                            _auto = auto_tags_from_result(result, data)
+                            for _t in _auto:
+                                get_confound_store().add_tag(
+                                    _proj_id, _t["description"],
+                                    domain=st.session_state.get("data_name"),
+                                    artifact_id=_artifact_id,
+                                    severity=_t["severity"],
+                                )
+                            if _auto:
+                                st.caption(f"📌 {len(_auto)} confound tag(s) recorded "
+                                           "from data-quality signals.")
+                        except Exception:
+                            pass
 
                     st.success("✅ Analysis complete!")
                     st.session_state.page = "results"
@@ -862,7 +896,33 @@ def _log_chat_interaction(prompt: str, response: str, success: bool) -> Optional
 
 
 def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
-    """Answer a chat prompt: keyword rung first, then the CascadePlanner."""
+    """Answer a chat prompt: confound notes, then keyword rung, then planner."""
+    # Rung 0: manual confound tags (P2-3) — "this may be confounded by X".
+    # Must run before the keyword rung, whose "note/pattern" keywords would
+    # otherwise hijack the message.
+    try:
+        from orchestration.confound_tags import parse_manual_confound, get_confound_store
+        confound_desc = parse_manual_confound(prompt)
+    except Exception:
+        confound_desc = None
+    if confound_desc:
+        proj_id = st.session_state.get("active_project_id")
+        if proj_id:
+            try:
+                get_confound_store().add_tag(
+                    proj_id, confound_desc,
+                    domain=st.session_state.get("data_name"),
+                )
+                content = (f"📌 Noted as a confound on this project: *{confound_desc}*. "
+                           "It will resurface when future analyses touch this data.")
+            except Exception as e:
+                content = f"I couldn't record that confound: {e}"
+        else:
+            content = ("I can record confound notes durably only inside a project — "
+                       "select or create one in the sidebar, then tell me again.")
+        return {"role": "assistant", "content": content, "source": "confound",
+                "interaction_id": _log_chat_interaction(prompt, content, success=True)}
+
     # Rung 1: deterministic keyword responder (no LLM, no planner). Only
     # eligible for FAQ-shaped queries — anything actionable (filter, chart,
     # aggregate, model, ...) must reach the planner, so we gate on the
@@ -937,6 +997,20 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
                               "see the results below.")
         payload = output
 
+    # Surface prior confound tags when this project's data has recorded ones
+    confound_context = []
+    try:
+        from orchestration.confound_tags import get_confound_store
+        proj_id = st.session_state.get("active_project_id")
+        if proj_id:
+            confound_context = get_confound_store().get_tags(
+                proj_id, domain=st.session_state.get("data_name"), limit=3)
+    except Exception:
+        confound_context = []
+    if confound_context:
+        notes = "; ".join(t["description"][:140] for t in confound_context[:2])
+        content += f"\n\n📌 *Previously noted in this project: {notes}*"
+
     return {
         "role": "assistant",
         "content": content,
@@ -949,6 +1023,7 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
         "query": prompt,
         "persona": result.get("persona"),
         "dataset": st.session_state.get("data_name"),
+        "confound_tags": confound_context,
         "success": True,
         "interaction_id": _log_chat_interaction(prompt, content, success=True),
     }
@@ -975,6 +1050,8 @@ def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
             source = msg.get("source", "")
             if source == "keyword":
                 st.caption("via keyword rung (deterministic)")
+            elif source == "confound":
+                st.caption("via confound recorder (knowledge web)")
             elif source == "planner":
                 bits = [f"via planner — source: {msg.get('plan_type') or '?'}"]
                 if msg.get("intent"):
