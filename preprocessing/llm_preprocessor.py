@@ -150,18 +150,42 @@ def score_similarity(uploaded_df: pd.DataFrame, datalake_dfs: dict) -> list:
     except ImportError:
         raise RuntimeError("scikit-learn is required for similarity scoring") from None
         
+    def _summary_vector(metadata: dict):
+        """Flatten a describe()-style summary into a purely numeric vector.
+
+        The summary holds strings for categorical columns (count/unique/top/
+        freq), and cosine_similarity requires floats — feeding it raw was a
+        hard failure on any dataset with a text column.
+        """
+        frame = pd.DataFrame(metadata["summary"])
+        numeric = frame.apply(pd.to_numeric, errors="coerce")
+        return numeric.to_numpy(dtype=float).flatten()
+
+    def _align(a, b):
+        """Zero-pad to a common length: vector size scales with column count,
+        so two different datasets otherwise produce incomparable shapes."""
+        import numpy as np
+        size = max(a.size, b.size)
+        pad_a = np.nan_to_num(np.resize(np.pad(a, (0, size - a.size)), size))
+        pad_b = np.nan_to_num(np.resize(np.pad(b, (0, size - b.size)), size))
+        return pad_a, pad_b
+
     uploaded_metadata = parse_metadata(uploaded_df)
-    uploaded_vector = pd.DataFrame(uploaded_metadata["summary"]).values.flatten()
+    uploaded_vector = _summary_vector(uploaded_metadata)
     uploaded_tags = {str(col).lower() for col in uploaded_metadata["columns"]}
 
     similarity_scores = {}
     for file_name, datalake_df in datalake_dfs.items():
         datalake_metadata = parse_metadata(datalake_df)
-        datalake_vector = pd.DataFrame(datalake_metadata["summary"]).values.flatten()
+        datalake_vector = _summary_vector(datalake_metadata)
         datalake_tags = {str(col).lower() for col in datalake_metadata["columns"]}
 
         # Vector similarity based on dataset summaries
-        vec_score = cosine_similarity([uploaded_vector], [datalake_vector])[0][0]
+        vec_a, vec_b = _align(uploaded_vector, datalake_vector)
+        if not vec_a.any() or not vec_b.any():
+            vec_score = 0.0  # cosine is undefined against a zero vector
+        else:
+            vec_score = float(cosine_similarity([vec_a], [vec_b])[0][0])
 
         # Tag similarity based on overlapping column names
         union = uploaded_tags | datalake_tags

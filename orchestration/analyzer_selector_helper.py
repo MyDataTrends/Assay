@@ -25,6 +25,28 @@ from preprocessing.save_meta import save_column_roles
 class AnalyzerSelector:
     """Select and run the best analyzer for the dataset."""
 
+    @staticmethod
+    def _identifier_columns(df: pd.DataFrame, meta, target_column) -> list[str]:
+        """Per-row identifier columns, which must not become model features.
+
+        An ID carries no signal but is highly separable, so a tree model will
+        happily rank it as the top driver — leakage that produces a confident,
+        meaningless explanation. Requires BOTH an inferred identifier role and
+        near-unique values, so real categoricals are never dropped.
+        """
+        if df.empty:
+            return []
+        roles = {m.name: (m.role or "") for m in meta}
+        dropped = []
+        for col in df.columns:
+            if col == target_column:
+                continue
+            role = roles.get(col, "")
+            if role == "id" or role.endswith("_id"):
+                if df[col].nunique(dropna=True) >= 0.9 * len(df):
+                    dropped.append(col)
+        return dropped
+
     def _run_pipeline(self, df: pd.DataFrame, meta, target_column, datalake_dfs):
         from modeling.model_selector import evaluate_model
         from modeling.model_training import train_model
@@ -32,11 +54,22 @@ class AnalyzerSelector:
         if target_column not in df_run.columns:
             logging.warning("Target column %s not in dataset after merge", target_column)
             return None
-        model = train_model(df_run.drop(columns=[target_column]), df_run[target_column], datalake_dfs)
-        preds = model.predict(df_run.drop(columns=[target_column]))
+
+        id_cols = self._identifier_columns(df_run, meta, target_column)
+        features = df_run.drop(columns=[target_column, *id_cols])
+        if features.empty or features.shape[1] == 0:
+            # Nothing left to learn from; keep the identifiers rather than fail
+            features = df_run.drop(columns=[target_column])
+            id_cols = []
+        elif id_cols:
+            logging.info("Excluded identifier columns from modeling: %s", ", ".join(id_cols))
+
+        model = train_model(features, df_run[target_column], datalake_dfs)
+        preds = model.predict(features)
         mae_val = mean_absolute_error(df_run[target_column], preds)
-        em = evaluate_model(model, df_run.drop(columns=[target_column]), df_run[target_column])
+        em = evaluate_model(model, features, df_run[target_column])
         em["mae"] = mae_val
+        em["excluded_identifier_columns"] = id_cols
         return df_run, report, model, preds, em
 
     def analyze(

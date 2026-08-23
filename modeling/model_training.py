@@ -73,6 +73,27 @@ class TextModel:
     def __init__(self, model):
         self.model = model
         self.training_warnings = None
+        self.feature_names: list | None = None
+
+    def _align(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Reshape an incoming frame to match what the model was trained on.
+
+        train_model fits on a numeric, NaN-free matrix, but callers hand
+        predict() the raw frame. Without this the two disagree, and whether it
+        breaks depends on the estimator: LightGBM tolerates NaN, Ridge raises.
+        """
+        out = df.copy()
+        for col in out.columns:
+            if out[col].dtype == "datetime64[ns]":
+                out[col] = out[col].astype("int64") // 10**9
+            elif not pd.api.types.is_numeric_dtype(out[col]):
+                coerced = pd.to_numeric(out[col], errors="coerce")
+                # Mostly-unconvertible columns were label-encoded at fit time
+                out[col] = coerced if coerced.notna().any() else pd.factorize(out[col])[0]
+        if self.feature_names is not None:
+            out = out.reindex(columns=self.feature_names)
+        import numpy as np
+        return out.replace([np.inf, -np.inf], np.nan).fillna(0)
 
     def _transform(self, texts):
         if not isinstance(texts, list):
@@ -87,9 +108,9 @@ class TextModel:
         return df
 
     def predict(self, X):
-        # Pass-through for DataFrame inputs (standard pipeline usage)
+        # Standard pipeline usage: align raw frames to the training matrix
         if isinstance(X, pd.DataFrame):
-            return self.model.predict(X)
+            return self.model.predict(self._align(X))
         # Otherwise, support simple text inputs for convenience
         df = self._transform(X)
         return self.model.predict(df)
