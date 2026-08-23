@@ -210,7 +210,49 @@ with st.sidebar:
         st.rerun()
     
     st.markdown("---")
-    
+
+    # Project selector (P1-4): artifacts persist to the active project
+    st.markdown("### 📂 Project")
+    try:
+        from storage.project_store import get_project_store
+        _pstore = get_project_store()
+        _projects = _pstore.list_projects()
+        _options = ["Quick analysis (no project)"] + [p["name"] for p in _projects]
+        _ids = [None] + [p["project_id"] for p in _projects]
+        _current = st.session_state.get("active_project_id")
+        _idx = _ids.index(_current) if _current in _ids else 0
+        _sel = st.selectbox("Active project", _options, index=_idx,
+                            label_visibility="collapsed")
+        st.session_state.active_project_id = _ids[_options.index(_sel)]
+
+        with st.expander("➕ New project", expanded=False):
+            _new_name = st.text_input("Project name", key="new_project_name")
+            if st.button("Create project") and _new_name.strip():
+                _proj = _pstore.create(_new_name.strip())
+                st.session_state.active_project_id = _proj.project_id
+                st.rerun()
+
+        if st.session_state.get("active_project_id"):
+            _arts = _pstore.list_artifacts(st.session_state.active_project_id)
+            with st.expander(f"📚 History ({len(_arts)} artifact(s))", expanded=False):
+                if not _arts:
+                    st.caption("No artifacts yet — run an analysis.")
+                for _a in _arts[:10]:
+                    _c1, _c2 = st.columns([3, 1])
+                    _c1.caption(f"{_a['name']} · {_a['created_at'][:16]}")
+                    if _c2.button("Load", key=f"load_{_a['artifact_id']}",
+                                  disabled=st.session_state.data is None,
+                                  help=("Loads this stored result into the Results page. "
+                                        "Requires a dataset to be loaded.")):
+                        st.session_state.result = _pstore.load_artifact(
+                            st.session_state.active_project_id, _a["artifact_id"])
+                        st.session_state.page = "results"
+                        st.rerun()
+    except Exception as _e:
+        st.caption(f"Projects unavailable: {_e}")
+
+    st.markdown("---")
+
     # Quick upload in sidebar
     st.markdown("### 📁 Quick Upload")
     uploaded_file = st.file_uploader(
@@ -511,10 +553,26 @@ def render_analyze():
                         enrich=st.session_state.get("enable_enrichment", True),
                     )
                     st.session_state.result = result
-                    
+
                     # Auto-save results to output_files/
                     _auto_save_results(result, st.session_state.get("data_name", "analysis"))
-                    
+
+                    # Persist as a project artifact when a project is active
+                    _proj_id = st.session_state.get("active_project_id")
+                    if _proj_id:
+                        try:
+                            from storage.project_store import get_project_store
+                            get_project_store().add_artifact(
+                                _proj_id,
+                                "analysis_result",
+                                f"Analysis — {st.session_state.get('data_name', 'dataset')}",
+                                payload=json.loads(json.dumps(result, default=str)),
+                                dataset=st.session_state.get("data_name"),
+                            )
+                            st.caption("💾 Saved to project history.")
+                        except Exception as _e:
+                            st.caption(f"Could not save to project: {_e}")
+
                     st.success("✅ Analysis complete!")
                     st.session_state.page = "results"
                     st.rerun()
