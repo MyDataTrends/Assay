@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -258,10 +259,23 @@ class DataPreprocessor:
 
         info = usage_info(user_id)
         from config import MAX_GB_FREE, MAX_REQUESTS_FREE
-        if info.get("requests", 0) >= MAX_REQUESTS_FREE or info.get("bytes", 0) >= MAX_GB_FREE * 1024 * 1024 * 1024:
-            increment_request(user_id, 0)
-            logging.warning("User %s exceeded free tier limits", user_id)
-            return None, None, {"error": "Free tier limit exceeded"}, Path()
+        over_quota = (
+            info.get("requests", 0) >= MAX_REQUESTS_FREE
+            or info.get("bytes", 0) >= MAX_GB_FREE * 1024 * 1024 * 1024
+        )
+        if over_quota:
+            # Honor the same local-dev escape hatch as utils.usage_tracker.
+            # check_quota: without it a local-first install hard-locks after
+            # MAX_REQUESTS_FREE analyses with no way to reset from the UI.
+            if os.getenv("LOCAL_DEV_LENIENT", "1") == "1":
+                logging.warning(
+                    "User %s over free-tier limits; allowed by LOCAL_DEV_LENIENT",
+                    user_id,
+                )
+            else:
+                increment_request(user_id, 0)
+                logging.warning("User %s exceeded free tier limits", user_id)
+                return None, None, {"error": "Free tier limit exceeded"}, Path()
 
         if run_id:
             stored = load_run_metadata(run_id)

@@ -37,15 +37,18 @@ def orchestrate_workflow(
     which is a data-domain tag consumed by semantic enrichment. ``enrich``
     gates the public-data enrichment step (Advanced Options checkbox).
     """
+    # Pre-scan the dataset under analysis. Prefer the user's file: datalake_dfs
+    # is the enrichment corpus, so reading the subject from it size-checks
+    # whichever reference table happens to come first.
     df = None
-    if datalake_dfs:
-        df = next(iter(datalake_dfs.values()), None)
-    elif user_id and file_name:
+    if user_id and file_name:
         try:
             dp = DataPreprocessor()
             df, _ = dp.load_dataset(user_id, file_name, run_id)
         except Exception as exc:  # pragma: no cover - safety
             logging.warning("Pre-scan failed: %s", exc)
+    if df is None and datalake_dfs:
+        df = next(iter(datalake_dfs.values()), None)
 
     if df is not None:
         scan = pre_scan_metadata(df)
@@ -184,10 +187,22 @@ def run_workflow(
 
         # Note: run_id is deliberately NOT forwarded here — DataPreprocessor.run()
         # interprets a run_id as "re-run of a stored prior run" and gates it by tier.
+        # datalake_dfs is the *enrichment* corpus, not the subject of the
+        # analysis (the dataset itself is loaded from disk by DataPreprocessor).
+        # Passing the uploaded frame here made semantic merge join it to itself,
+        # re-introducing the target as a suffixed column and producing a
+        # meaningless near-perfect score.
+        from storage.local_backend import load_datalake_dfs
+        try:
+            datalake = {k: v for k, v in load_datalake_dfs().items() if k != file_name}
+        except Exception as exc:
+            logging.warning("Could not load datalake for enrichment: %s", exc)
+            datalake = {}
+
         result = orchestrate_workflow(
             user_id=user_id,
             file_name=file_name,
-            datalake_dfs={file_name: data},
+            datalake_dfs=datalake,
             target_column=target,
             analysis_type=analysis_type,
             diagnostics_config=diagnostics_config,
