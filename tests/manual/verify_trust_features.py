@@ -5,12 +5,12 @@ import pandas as pd
 import logging
 
 try:
-    from ui.chat_logic import detect_intent
+    from orchestration import classify_intent, Intent
     from orchestration.cascade_planner import CascadePlanner
 except ImportError:
-    # Handle module import path
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-    from ui.chat_logic import detect_intent
+    # Handle module import path (repo root is two levels up from tests/manual)
+    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+    from orchestration import classify_intent, Intent
     from orchestration.cascade_planner import CascadePlanner
 
 # Setup logging
@@ -70,23 +70,23 @@ def test_transform_logic_mock():
 
 def test_intent_detection():
     print("\nTest 3: Intent Detection...")
-    
+
     queries = [
-        ("Show me a bar chart of Sales by Region", "visualization"),
-        ("Filter rows where Sales > 100", "filter"),
-        ("Calculate the average Sales", "aggregate") # logic might return 'aggregate' or 'descrip' logic
+        ("Show me a bar chart of Sales by Region", Intent.VISUALIZE),
+        ("Filter rows where Sales > 100", Intent.FILTER),
+        ("Calculate the average Sales", Intent.AGGREGATE),
     ]
-    
+
     for q, expected in queries:
         try:
-            intent = detect_intent(q)
-            print(f"Query: '{q}' -> Intent: {intent}")
-            if expected == "visualization" and intent != "visualization":
-                 raise AssertionError(f"Expected 'visualization', got '{intent}'")
+            intent, confidence = classify_intent(q)
+            print(f"Query: '{q}' -> Intent: {intent.value} (conf: {confidence:.2f})")
+            if expected is Intent.VISUALIZE and intent is not Intent.VISUALIZE:
+                raise AssertionError(f"Expected VISUALIZE, got '{intent.value}'")
         except Exception as e:
             print(f"❌ Intent detection failed for '{q}': {e}")
             raise
-        
+
     print("✅ Intent Detection Passed")
 
 if __name__ == "__main__":
