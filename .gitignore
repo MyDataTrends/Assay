@@ -69,7 +69,9 @@ models/*.gguf
 reports/verify_upgrade_*.md
 tests/*.log
 tests/upgrade_log.txt
+tests_output.txt
 agents/digests/*.md
+agents/knowledge_base/product/sales_kits/
 
 # === Presentations ===
 reports/presentations/*.pptx
