@@ -892,7 +892,24 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
         return {"role": "assistant", "content": content, "source": "error",
                 "interaction_id": None}
 
-    result = cascade_execute(data, prompt)
+    # Persona inference from leading chat turns (ADR-001). Only forwarded when
+    # actually inferred — injecting a zero-signal default would fabricate
+    # context the user never provided.
+    persona = None
+    try:
+        from orchestration.persona import infer_persona
+        user_turns = [m.get("content", "")
+                      for m in st.session_state.get("chat_history", [])
+                      if m.get("role") == "user"][:6]
+        user_turns.append(prompt)
+        inferred = infer_persona(user_turns)
+        if inferred.source != "default":
+            persona = inferred
+    except Exception:
+        pass
+
+    result = cascade_execute(data, prompt,
+                             context={"persona": persona} if persona else None)
 
     if not result.get("success"):
         content = ("I couldn't complete that request. "

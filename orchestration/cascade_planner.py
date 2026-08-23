@@ -123,6 +123,7 @@ class RoutingDecision:
     method: str
     scores: Dict[str, float] = field(default_factory=dict)  # intent value -> regex score
     matched_patterns: Dict[str, List[str]] = field(default_factory=dict)
+    persona: Optional[Any] = None  # PersonaContext carried through routing (ADR-001)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -131,6 +132,7 @@ class RoutingDecision:
             "method": self.method,
             "scores": self.scores,
             "matched_patterns": self.matched_patterns,
+            "persona": self.persona.to_dict() if hasattr(self.persona, "to_dict") else self.persona,
         }
 
 
@@ -195,7 +197,9 @@ INTENT_PATTERNS = {
 }
 
 
-def classify_intent_detailed(query: str, llm_fallback: bool = True) -> RoutingDecision:
+def classify_intent_detailed(
+    query: str, llm_fallback: bool = True, persona=None
+) -> RoutingDecision:
     """
     Classify user intent, recording the full score vector and the method
     that produced the final answer.
@@ -204,6 +208,8 @@ def classify_intent_detailed(query: str, llm_fallback: bool = True) -> RoutingDe
         query:        The user's natural-language query.
         llm_fallback: When False, skip the LLM fallback and return the
                       deterministic (regex/default) decision only.
+        persona:      Optional PersonaContext (ADR-001) — carried through on
+                      the RoutingDecision and used to enrich the LLM fallback.
     """
     query_lower = query.lower().strip()
 
@@ -253,6 +259,7 @@ def classify_intent_detailed(query: str, llm_fallback: bool = True) -> RoutingDe
                             method="learned",
                             scores=scores,
                             matched_patterns=matched_patterns,
+                            persona=persona,
                         )
         except Exception as e:
             logger.debug(f"Learned intent lookup failed: {e}")
@@ -268,7 +275,8 @@ def classify_intent_detailed(query: str, llm_fallback: bool = True) -> RoutingDe
 Query: "{query}"
 Return ONLY the intent name (or 'unknown')."""
 
-            response = get_llm_completion(prompt, max_tokens=10, temperature=0.0)
+            response = get_llm_completion(prompt, max_tokens=10, temperature=0.0,
+                                          persona=persona)
             if response:
                 cleaned = response.strip().lower().replace('"', '').replace("'", "")
                 # Match against enum
@@ -281,6 +289,7 @@ Return ONLY the intent name (or 'unknown')."""
                             method="llm",
                             scores=scores,
                             matched_patterns=matched_patterns,
+                            persona=persona,
                         )
         except Exception as e:
             logger.debug(f"LLM classification failed: {e}")
@@ -292,6 +301,7 @@ Return ONLY the intent name (or 'unknown')."""
         method=method,
         scores=scores,
         matched_patterns=matched_patterns,
+        persona=persona,
     )
 
 
@@ -488,21 +498,31 @@ class CascadePlanner:
     def __init__(self):
         self._execution_history: List[ExecutionResult] = []
     
-    def plan(self, query: str, context: Optional[Dict[str, Any]] = None) -> ExecutionPlan:
+    def plan(
+        self,
+        query: str,
+        context: Optional[Dict[str, Any]] = None,
+        persona=None,
+    ) -> ExecutionPlan:
         """
         Generate an execution plan for the query.
-        
+
         Args:
             query: User's natural language query
             context: Execution context (df, target_col, etc.)
-            
+            persona: Optional PersonaContext (ADR-001); falls back to
+                context["persona"] so existing callers can supply it without
+                a signature change.
+
         Returns:
             ExecutionPlan ready for execution
         """
         context = context or {}
+        if persona is None:
+            persona = context.get("persona")
 
         # Step 1: Classify intent (deterministic first), keeping provenance
-        routing = classify_intent_detailed(query)
+        routing = classify_intent_detailed(query, persona=persona)
         intent, confidence = routing.intent, routing.confidence
 
         # Step 2: Build plan from templates
@@ -528,7 +548,7 @@ class CascadePlanner:
                 logger.info(f"Built deterministic plan for intent: {intent.value}")
             else:
                 # Fallback: use LLM to generate plan
-                steps = self._llm_generate_plan(query, context)
+                steps = self._llm_generate_plan(query, context, persona=persona)
                 # _llm_generate_plan degrades to the safe describe plan when the
                 # LLM is unavailable or unparseable; keep the distinction visible.
                 if steps and steps[0].metadata.get("fallback_plan"):
@@ -556,6 +576,7 @@ class CascadePlanner:
                 "context_keys": list(context.keys()),
                 "plan_source": plan_source,
                 "routing": routing.to_dict(),
+                "persona": persona.to_dict() if hasattr(persona, "to_dict") else persona,
             },
         )
         
@@ -748,7 +769,9 @@ class CascadePlanner:
         
         return resolved
     
-    def _llm_generate_plan(self, query: str, context: Dict[str, Any]) -> List[PlanStep]:
+    def _llm_generate_plan(
+        self, query: str, context: Dict[str, Any], persona=None
+    ) -> List[PlanStep]:
         """Use LLM to generate a plan for unknown intents."""
         try:
             from llm_manager.llm_interface import get_llm_completion
@@ -803,8 +826,9 @@ JSON FORMAT:
 
 JSON RESPONSE:"""
 
-            # 4. Call LLM
-            response = get_llm_completion(prompt, max_tokens=1000, temperature=0.1)
+            # 4. Call LLM (persona context enriches the system prompt, ADR-001)
+            response = get_llm_completion(prompt, max_tokens=1000, temperature=0.1,
+                                          persona=persona)
             
             if not response:
                 logger.warning("Empty LLM response for plan generation")

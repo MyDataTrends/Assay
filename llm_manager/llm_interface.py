@@ -27,23 +27,35 @@ def get_llm_completion(
     prompt: str,
     max_tokens: int = 512,
     temperature: float = 0.7,
+    persona=None,
     **kwargs
 ) -> str:
     """
     Get a completion from the active LLM.
-    
+
     Tries LLM Manager first, falls back to existing singleton.
-    
+
     Args:
         prompt: Input prompt
         max_tokens: Maximum tokens to generate
         temperature: Sampling temperature
-        
+        persona: Optional PersonaContext (ADR-001); rendered into the prompt
+            as user context. Never forwarded to providers.
+
     Returns:
         Generated text, or empty string if no LLM available
     """
     if _llm_disabled():
         return ""
+
+    if persona is not None:
+        try:
+            from orchestration.persona import persona_prompt_fragment
+            fragment = persona_prompt_fragment(persona)
+            if fragment:
+                prompt = f"{fragment}\n\n{prompt}"
+        except Exception as e:
+            logger.debug(f"Persona enrichment skipped: {e}")
 
     # Try LLM Manager first
     try:
