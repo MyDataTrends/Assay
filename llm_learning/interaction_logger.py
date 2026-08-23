@@ -274,7 +274,7 @@ class InteractionLogger:
             WHERE rating >= 4.0 OR execution_success = 1
         """).fetchone()[0]
         
-        for count, name, message in MILESTONES:
+        for count, _name, _message in MILESTONES:
             if quality_count >= count:
                 try:
                     conn.execute("""
@@ -282,7 +282,7 @@ class InteractionLogger:
                         (milestone_count, achieved_at)
                         VALUES (?, ?)
                     """, (count, datetime.now().isoformat()))
-                except:
+                except Exception:
                     pass
     
     def get_frustration_signals(self) -> list[dict]:
@@ -344,8 +344,8 @@ class InteractionLogger:
                 "success_count": sum(1 for i in interactions if i.get("execution_success")),
                 "failure_count": sum(1 for i in interactions if i.get("execution_success") == 0),
                 "avg_response_time_ms": sum(i.get("response_time_ms", 0) or 0 for i in interactions) / len(interactions) if interactions else 0,
-                "interaction_types": list(set(i.get("interaction_type", "") for i in interactions)),
-                "datasets_used": list(set(i.get("dataset_name", "") for i in interactions if i.get("dataset_name"))),
+                "interaction_types": list({i.get("interaction_type", "") for i in interactions}),
+                "datasets_used": list({i.get("dataset_name", "") for i in interactions if i.get("dataset_name")}),
                 "outcome_distribution": {},
                 "created_at": min(i.get("created_at", "") for i in interactions),
                 "is_pinned": 1 if pin else 0,

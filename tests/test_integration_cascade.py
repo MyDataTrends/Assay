@@ -22,7 +22,7 @@ def sample_df():
 def test_cascade_intent_describe(sample_df):
     """Test that a describe intent builds a valid plan that executes successfully."""
     query = "Describe this dataset to me"
-    intent, confidence = classify_intent(query)
+    intent, _confidence = classify_intent(query)
     assert intent == Intent.DESCRIBE_DATA
     
     planner = CascadePlanner()
@@ -39,7 +39,7 @@ def test_cascade_intent_describe(sample_df):
 def test_cascade_intent_filter(sample_df):
     """Test that a filter intent builds a valid plan that executes successfully."""
     query = "filter rows where category is A"
-    intent, confidence = classify_intent(query)
+    intent, _confidence = classify_intent(query)
     assert intent == Intent.FILTER
     
     planner = CascadePlanner()
@@ -63,7 +63,7 @@ def test_cascade_intent_filter(sample_df):
 def test_cascade_intent_aggregate(sample_df):
     """Test that an aggregate intent builds a valid plan that executes successfully."""
     query = "group by category and sum the values"
-    intent, confidence = classify_intent(query)
+    intent, _confidence = classify_intent(query)
     assert intent == Intent.AGGREGATE
     
     planner = CascadePlanner()
@@ -88,7 +88,7 @@ def test_cascade_intent_aggregate(sample_df):
 def test_cascade_intent_transform(sample_df):
     """Test that a transform intent builds a valid plan."""
     query = "fill missing values with the mean"
-    intent, confidence = classify_intent(query)
+    intent, _confidence = classify_intent(query)
     assert intent == Intent.TRANSFORM
     
     planner = CascadePlanner()
@@ -100,7 +100,7 @@ def test_cascade_intent_transform(sample_df):
 def test_cascade_intent_visualize(sample_df):
     """Test that a visualize intent builds a valid plan."""
     query = "plot a bar chart of the categories"
-    intent, confidence = classify_intent(query)
+    intent, _confidence = classify_intent(query)
     assert intent == Intent.VISUALIZE
     
     planner = CascadePlanner()

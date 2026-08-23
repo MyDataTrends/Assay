@@ -72,7 +72,7 @@ def is_llm_ready() -> bool:
 # Cascade Planner Integration (2026 Execution Hardening)
 # ============================================================================
 
-def cascade_execute(df, query: str, context: dict = None) -> dict:
+def cascade_execute(df, query: str, context: dict | None = None) -> dict:
     """
     Execute a query using the cascade planner.
     

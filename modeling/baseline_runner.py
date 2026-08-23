@@ -93,7 +93,7 @@ def run_baseline(
             "rmse": float(np.sqrt(mean_squared_error(y, preds))),
         }
     else:
-        y_enc, uniques = pd.factorize(y)
+        y_enc, _uniques = pd.factorize(y)
         model = LogisticRegression(max_iter=1000)
         model.fit(X, y_enc)
         preds = model.predict(X)

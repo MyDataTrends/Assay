@@ -320,7 +320,7 @@ JSON:"""
         return []
 
 
-def generate_insight(df, chart_type: str, x_col: str, y_col: str = None) -> str:
+def generate_insight(df, chart_type: str, x_col: str, y_col: str | None = None) -> str:
     """
     Generate a natural language insight for a visualization.
     

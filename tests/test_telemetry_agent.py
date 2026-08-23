@@ -280,7 +280,7 @@ class TestComputeTrends:
 
     def test_trend_structure(self, agent, patched_home):
         trends = agent._compute_trends(7)
-        for key, t in trends.items():
+        for _key, t in trends.items():
             assert "current" in t
             assert "previous" in t
             assert "delta_pct" in t

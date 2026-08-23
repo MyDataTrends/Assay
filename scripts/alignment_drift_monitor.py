@@ -17,7 +17,9 @@ def generate_historical_stats(df: pd.DataFrame) -> dict[str, Any]:
             col_token_patterns[col] = None
             continue
         simple_pattern = re.compile(r"^[A-Za-z0-9_\-\s]+$")
-        if sample.map(lambda x: bool(simple_pattern.match(x))).all():
+        # Bind the pattern as a default so the lambda cannot pick up a later
+        # loop iteration's value if it is ever retained rather than consumed here
+        if sample.map(lambda x, p=simple_pattern: bool(p.match(x))).all():
             col_token_patterns[col] = simple_pattern
         else:
             col_token_patterns[col] = None
@@ -71,7 +73,7 @@ def monitor_alignment_drift(
     for col, pattern in historical_stats.get("col_token_patterns", {}).items():
         if pattern is None or col not in df_new.columns:
             continue
-        mism = df_new[col].dropna().astype(str).apply(lambda x: not bool(pattern.match(x)))
+        mism = df_new[col].dropna().astype(str).apply(lambda x, p=pattern: not bool(p.match(x)))
         if mism.any():
             pattern_mismatches[col] = int(mism.sum())
             flagged_rows.update(mism[mism].index)

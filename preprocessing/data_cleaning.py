@@ -178,7 +178,7 @@ def find_table_data(data: Any) -> list[dict]:
                     
         elif isinstance(obj, dict):
             # Recurse into values
-            for key, value in obj.items():
+            for _key, value in obj.items():
                 if isinstance(value, (list, dict)):
                     crawl(value, depth + 1)
 

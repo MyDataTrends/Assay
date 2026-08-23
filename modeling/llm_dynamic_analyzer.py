@@ -45,14 +45,14 @@ def _get_data_profile(df: pd.DataFrame) -> str:
         if dtype in ['int64', 'float64']:
             try:
                 profile.append(f"      range: [{df[col].min()}, {df[col].max()}]")
-            except:
+            except Exception:
                 pass
         elif dtype == 'object':
             # Check if it looks like dates
             try:
                 pd.to_datetime(non_null.head(5), format='mixed')
                 profile.append("      note: appears to be datetime strings")
-            except:
+            except Exception:
                 pass
     
     return "\n".join(profile)
@@ -416,7 +416,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tup
         if X[col].dtype == 'datetime64[ns]':
             try:
                 X[col] = X[col].astype('int64') // 10**9
-            except:
+            except Exception:
                 X = X.drop(columns=[col])
                 continue
         
@@ -428,7 +428,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tup
                 if dt.notna().sum() > len(X) * 0.5:  # More than 50% valid dates
                     X[col] = dt.astype('int64') // 10**9
                     continue
-            except:
+            except Exception:
                 pass
             
             # Try numeric conversion
@@ -437,13 +437,13 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tup
                 if X[col].notna().sum() > len(X) * 0.5:
                     X[col] = X[col].fillna(0)
                     continue
-            except:
+            except Exception:
                 pass
             
             # Fall back to label encoding
             try:
                 X[col] = pd.factorize(X[col])[0]
-            except:
+            except Exception:
                 X = X.drop(columns=[col])
                 continue
     
@@ -453,7 +453,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tup
             y = pd.to_numeric(y, errors='coerce')
             if y.isna().sum() > len(y) * 0.5:
                 y = pd.Series(pd.factorize(df[target_col])[0])
-        except:
+        except Exception:
             y = pd.Series(pd.factorize(y)[0])
     
     # Clean up

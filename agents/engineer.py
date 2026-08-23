@@ -264,7 +264,7 @@ JSON:
                 if match:
                     try:
                         data = json.loads(match.group(0))
-                    except:
+                    except Exception:
                         raise ValueError("Found JSON-like block but failed to parse")
                 else:
                     # 3. Regex fallback for key fields

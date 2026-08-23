@@ -79,7 +79,7 @@ class TestEngineerAgent:
         """Test the maturity scoring schema."""
         scores = engineer._score_subsystems()
 
-        for name, info in scores.items():
+        for _name, info in scores.items():
             assert 1 <= info["score"] <= 4
             assert info["maturity"] in engineer.MATURITY_LEVELS.values()
             assert "reason" in info

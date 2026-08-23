@@ -142,9 +142,9 @@ def orchestrate_workflow(
 
 def run_workflow(
     data: pd.DataFrame,
-    target: str = None,
-    analysis_type: str = None,
-    diagnostics_config: dict = None,
+    target: str | None = None,
+    analysis_type: str | None = None,
+    diagnostics_config: dict | None = None,
     enrich: bool = True,
 ):
     """

@@ -112,7 +112,7 @@ class SemanticAPIRouter:
         self, 
         query: str, 
         top_k: int = 5,
-        llm_fallback: bool = None
+        llm_fallback: bool | None = None
     ) -> list[APIMatch]:
         """
         Search for APIs matching a natural language query.

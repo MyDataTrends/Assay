@@ -37,7 +37,7 @@ def map_description_to_role(description: str) -> str:
     roles = _load_roles()
     if not roles:
         return "unknown"
-    texts = [description] + roles
+    texts = [description, *roles]
     emb = _encode(texts)
     
     from sklearn.metrics.pairwise import cosine_similarity

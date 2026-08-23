@@ -14,7 +14,10 @@ import logging
 import os
 import re
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from mcp_server.api_registry import APIDefinition, APIEndpoint
 
 import requests
 

@@ -179,7 +179,7 @@ class SentinelAgent(BaseAgent):
         total = passed + failed + errors
         return passed, failed, errors, total
 
-    def _run_linter(self, changed_files: list[str] = None) -> dict[str, Any]:
+    def _run_linter(self, changed_files: list[str] | None = None) -> dict[str, Any]:
         """Run ruff linter and capture results.
 
         A linter that could not run reports available=False and is never

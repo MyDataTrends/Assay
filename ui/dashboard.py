@@ -59,7 +59,7 @@ def _auto_save_results(result: dict, data_name: str) -> Path:
     try:
         with open(index_path) as f:
             index = json.load(f)
-    except:
+    except Exception:
         index = {"runs": []}
     
     index["runs"].append({
@@ -487,7 +487,7 @@ def render_analyze():
         
         # Target column selection
         st.markdown("#### 🎯 Target Column")
-        target_options = ["Auto-detect"] + list(data.columns)
+        target_options = ["Auto-detect", *list(data.columns)]
         target = st.selectbox(
             "Select the column you want to predict/analyze",
             target_options,
@@ -749,7 +749,7 @@ def render_results():
                 trend_data[date_col] = pd.to_datetime(trend_data[date_col])
                 trend_data = trend_data.sort_values(date_col)
                 st.line_chart(trend_data.set_index(date_col)[value_col])
-            except:
+            except Exception:
                 st.info("Could not create time series chart")
         else:
             # Show correlation or top values
@@ -775,7 +775,7 @@ def render_results():
             labels={"x": "Importance", "y": "Feature"},
             template="plotly_dark",
         )
-        fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), height=max(240, 28 * len(labels)))
+        fig.update_layout(margin={"l": 10, "r": 10, "t": 10, "b": 10}, height=max(240, 28 * len(labels)))
         st.plotly_chart(fig, width="stretch")
     else:
         st.info(

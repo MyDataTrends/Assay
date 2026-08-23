@@ -82,10 +82,10 @@ class DataPreprocessor:
                     # Fallback: try label encoding or just drop
                     try:
                         data[column] = pd.factorize(data[column])[0]
-                    except:
+                    except Exception:
                         try:
                             data = data.drop(columns=[column])
-                        except:
+                        except Exception:
                             pass
             
             # Try datetime conversion
@@ -100,10 +100,10 @@ class DataPreprocessor:
                         # Convert to numeric for modeling
                         if data[column].dtype == 'datetime64[ns]':
                             data[column] = data[column].astype('int64') // 10**9  # Unix timestamp
-                    except:
+                    except Exception:
                         try:
                             data = data.drop(columns=[column])
-                        except:
+                        except Exception:
                             pass
             
             # Try outlier removal for numeric columns
@@ -116,7 +116,7 @@ class DataPreprocessor:
                     try:
                         q1, q99 = data[column].quantile([0.01, 0.99])
                         data[column] = data[column].clip(q1, q99)
-                    except:
+                    except Exception:
                         pass
         
         # Convert any remaining datetime columns to numeric
@@ -124,10 +124,10 @@ class DataPreprocessor:
             if data[col].dtype == 'datetime64[ns]':
                 try:
                     data[col] = data[col].astype('int64') // 10**9
-                except:
+                except Exception:
                     try:
                         data = data.drop(columns=[col])
-                    except:
+                    except Exception:
                         pass
             # Handle Timestamp objects
             elif data[col].dtype == 'object':
@@ -136,7 +136,7 @@ class DataPreprocessor:
                     sample = data[col].dropna().iloc[0] if len(data[col].dropna()) > 0 else None
                     if sample is not None and hasattr(sample, 'timestamp'):
                         data[col] = pd.to_datetime(data[col], errors='coerce').astype('int64') // 10**9
-                except:
+                except Exception:
                     pass
 
         # Clean missing values with fallback strategies
@@ -151,7 +151,7 @@ class DataPreprocessor:
                         data[col] = data[col].fillna(0)
                     else:
                         data[col] = data[col].fillna('')
-            except:
+            except Exception:
                 pass
 
         if score_imputations_flag:

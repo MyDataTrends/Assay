@@ -208,7 +208,7 @@ class CensusConnector(DataConnector):
         url = f"{self.base_url}/{self.year}/acs/acs5"
         
         # Build variable list
-        var_list = ",".join(["NAME"] + variables)
+        var_list = ",".join(["NAME", *variables])
         
         # Build geography clause
         # Note: Census API requires 'for' and 'in' as separate query params.
@@ -283,7 +283,7 @@ class CensusConnector(DataConnector):
             variables = ["B19013_001E", "B01003_001E", "B25077_001E"]
         
         url = f"{self.base_url}/{self.year}/acs/acs5"
-        var_list = ",".join(["NAME"] + variables)
+        var_list = ",".join(["NAME", *variables])
         
         request_params = {
             "get": var_list,

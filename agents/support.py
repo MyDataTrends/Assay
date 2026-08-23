@@ -209,8 +209,8 @@ class SupportAgent(BaseAgent):
     def _keyword_overlap(self, a: str, b: str) -> float:
         """Return fraction of non-trivial words from `a` that appear in `b`."""
         stopwords = {"the", "a", "an", "is", "it", "to", "i", "how", "do", "can", "my", "and", "or", "not"}
-        words_a = set(w for w in a.split() if w not in stopwords and len(w) > 2)
-        words_b = set(w for w in b.split() if w not in stopwords and len(w) > 2)
+        words_a = {w for w in a.split() if w not in stopwords and len(w) > 2}
+        words_b = {w for w in b.split() if w not in stopwords and len(w) > 2}
         if not words_a:
             return 0.0
         return len(words_a & words_b) / len(words_a)

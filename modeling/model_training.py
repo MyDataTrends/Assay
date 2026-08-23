@@ -82,7 +82,7 @@ class TextModel:
             df["text_column"] = (
                 df["text_column"].astype(str).str.extract(r"(\d+)").astype(float).fillna(0).astype(int)
             )
-        except:
+        except Exception:
             df["text_column"] = 0
         return df
 
@@ -141,7 +141,7 @@ def train_model(X, y, datalake_dfs):
                     X_processed[col] = X_processed[col].fillna(0)
                 else:
                     X_processed[col] = X_processed[col].fillna('')
-            except:
+            except Exception:
                 pass
     
     # Ensure all columns are numeric for modeling
@@ -151,7 +151,7 @@ def train_model(X, y, datalake_dfs):
         if X_processed[col].dtype == 'datetime64[ns]':
             try:
                 X_processed[col] = X_processed[col].astype('int64') // 10**9
-            except:
+            except Exception:
                 cols_to_drop.append(col)
         # Handle object columns
         elif X_processed[col].dtype == 'object':
@@ -159,17 +159,17 @@ def train_model(X, y, datalake_dfs):
                 # Try numeric conversion first
                 X_processed[col] = pd.to_numeric(X_processed[col], errors='coerce')
                 X_processed[col] = X_processed[col].fillna(0)
-            except:
+            except Exception:
                 try:
                     # Try label encoding
                     X_processed[col] = pd.factorize(X_processed[col])[0]
-                except:
+                except Exception:
                     cols_to_drop.append(col)
         # Handle any remaining non-numeric types
         elif not np.issubdtype(X_processed[col].dtype, np.number):
             try:
                 X_processed[col] = pd.to_numeric(X_processed[col], errors='coerce').fillna(0)
-            except:
+            except Exception:
                 cols_to_drop.append(col)
     
     # Drop columns that couldn't be converted

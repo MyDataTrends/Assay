@@ -83,16 +83,16 @@ class MCPConfig:
         # Load API keys from environment
         api_keys_str = os.getenv("MCP_API_KEYS", "")
         if api_keys_str:
-            self.api_keys = set(k.strip() for k in api_keys_str.split(",") if k.strip())
+            self.api_keys = {k.strip() for k in api_keys_str.split(",") if k.strip()}
         
         # Load enabled/disabled tools from environment
         enabled_str = os.getenv("MCP_ENABLED_TOOLS", "")
         if enabled_str:
-            self.enabled_tools = set(t.strip() for t in enabled_str.split(",") if t.strip())
+            self.enabled_tools = {t.strip() for t in enabled_str.split(",") if t.strip()}
         
         disabled_str = os.getenv("MCP_DISABLED_TOOLS", "")
         if disabled_str:
-            self.disabled_tools = set(t.strip() for t in disabled_str.split(",") if t.strip())
+            self.disabled_tools = {t.strip() for t in disabled_str.split(",") if t.strip()}
     
     def is_tool_enabled(self, tool_name: str) -> bool:
         """Check if a specific tool is enabled."""

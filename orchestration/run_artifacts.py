@@ -20,7 +20,10 @@ import logging
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:  # import cycle: the planner constructs these at runtime
+    from orchestration.cascade_planner import ExecutionPlan, ExecutionResult
 
 import pandas as pd
 

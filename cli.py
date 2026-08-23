@@ -38,7 +38,7 @@ def cmd_ingest(args):
         ingest_args.extend(["--dest", args.dest])
     
     # Call ingestion
-    sys.argv = ["datalake_ingestion"] + ingest_args
+    sys.argv = ["datalake_ingestion", *ingest_args]
     ingest_main()
 
 

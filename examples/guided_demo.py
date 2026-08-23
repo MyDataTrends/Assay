@@ -103,7 +103,7 @@ def run_demo():
             # Demonstrate join key synthesis
             if meta:
                 table_meta = [("zip_code", "zip_code"), ("median_income", "income")]
-                u_df, t_df, join_keys, method = synthesise_join_keys(df, census_df, meta, table_meta)
+                _u_df, _t_df, join_keys, method = synthesise_join_keys(df, census_df, meta, table_meta)
                 
                 if join_keys:
                     print(f"\n✅ Automatic join key detected: {join_keys}")

@@ -428,7 +428,7 @@ def render_exploratory_tab(df: pd.DataFrame, context: str = ""):
         with col2:
             y_col = st.selectbox("Y-axis", numeric_cols, index=min(1, len(numeric_cols)-1), key="scatter_y")
         with col3:
-            color_col = st.selectbox("Color by", ["None"] + categorical_cols + numeric_cols, key="scatter_color")
+            color_col = st.selectbox("Color by", ["None", *categorical_cols, *numeric_cols], key="scatter_color")
         
         color_param = None if color_col == "None" else color_col
         

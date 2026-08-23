@@ -92,8 +92,8 @@ def detect_misaligned_rows(
         if row_issues:
             values = [row_dict[c] for c in columns]
             baseline = _count_mismatches(values, columns, expected_schema)
-            left_values = values[1:] + [None]
-            right_values = [None] + values[:-1]
+            left_values = [*values[1:], None]
+            right_values = [None, *values[:-1]]
             left_m = _count_mismatches(left_values, columns, expected_schema)
             right_m = _count_mismatches(right_values, columns, expected_schema)
             if left_m < baseline and left_m <= right_m:

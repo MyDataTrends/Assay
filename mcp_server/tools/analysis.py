@@ -262,7 +262,7 @@ class RunClassificationTool(BaseTool):
         if target not in df.columns:
             return error_response(f"Target not found: {target}")
         
-        df_clean = df[features + [target]].dropna()
+        df_clean = df[[*features, target]].dropna()
         X, y = df_clean[features], df_clean[target]
         
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
@@ -312,7 +312,7 @@ class RunRegressionTool(BaseTool):
         target = arguments["target"]
         features = arguments.get("features") or [c for c in df.select_dtypes(include=['int64', 'float64']).columns if c != target]
         
-        df_clean = df[features + [target]].dropna()
+        df_clean = df[[*features, target]].dropna()
         X, y = df_clean[features], df_clean[target]
         
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)

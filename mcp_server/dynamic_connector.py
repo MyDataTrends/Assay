@@ -102,7 +102,7 @@ class DocParser:
         # Check for security schemes
         security_schemes = spec.get("components", {}).get("securitySchemes", {})
         if security_schemes:
-            for scheme_name, scheme in security_schemes.items():
+            for _scheme_name, scheme in security_schemes.items():
                 if scheme.get("type") == "apiKey":
                     parsed["auth_type"] = "api_key"
                     parsed["auth_info"] = {
@@ -606,7 +606,7 @@ class DynamicConnectorManager:
             logger.error(f"Cannot get instance - validation failed: {generated.error}")
             return None
         
-        success, connector_class, error = self.executor.execute(generated.code)
+        success, connector_class, _error = self.executor.execute(generated.code)
         
         if success and connector_class:
             return connector_class(api_key=api_key)

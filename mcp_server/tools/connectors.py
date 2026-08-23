@@ -322,7 +322,7 @@ class CSVConnector(FileConnector):
     def fetch_data(
         self,
         connection: dict[str, Any],
-        query_or_path: str = None,
+        query_or_path: str | None = None,
         limit: int | None = None,
         **kwargs
     ) -> pd.DataFrame:
@@ -335,7 +335,7 @@ class CSVConnector(FileConnector):
         }
         return pd.read_csv(path, **{k: v for k, v in read_kwargs.items() if v is not None})
     
-    def infer_schema(self, connection: dict[str, Any], target: str = None) -> dict[str, Any]:
+    def infer_schema(self, connection: dict[str, Any], target: str | None = None) -> dict[str, Any]:
         """Infer schema from CSV file."""
         df = self.fetch_data(connection, limit=100)
         return {
@@ -360,7 +360,7 @@ class ExcelConnector(FileConnector):
     def fetch_data(
         self,
         connection: dict[str, Any],
-        query_or_path: str = None,
+        query_or_path: str | None = None,
         limit: int | None = None,
         sheet_name: str | int = 0,
         **kwargs
@@ -373,7 +373,7 @@ class ExcelConnector(FileConnector):
             df = df.head(limit)
         return df
     
-    def infer_schema(self, connection: dict[str, Any], target: str = None) -> dict[str, Any]:
+    def infer_schema(self, connection: dict[str, Any], target: str | None = None) -> dict[str, Any]:
         """Infer schema from Excel file."""
         import pandas as pd
         path = connection["path"]
@@ -401,7 +401,7 @@ class ParquetConnector(FileConnector):
     def fetch_data(
         self,
         connection: dict[str, Any],
-        query_or_path: str = None,
+        query_or_path: str | None = None,
         limit: int | None = None,
         **kwargs
     ) -> pd.DataFrame:
@@ -422,7 +422,7 @@ class JSONConnector(FileConnector):
     def fetch_data(
         self,
         connection: dict[str, Any],
-        query_or_path: str = None,
+        query_or_path: str | None = None,
         limit: int | None = None,
         **kwargs
     ) -> pd.DataFrame:
@@ -467,7 +467,7 @@ class SQLiteConnector(BaseConnector):
         except Exception:
             return False
     
-    def infer_schema(self, connection: Any, target: str = None) -> dict[str, Any]:
+    def infer_schema(self, connection: Any, target: str | None = None) -> dict[str, Any]:
         """Get SQLite schema."""
         cursor = connection.cursor()
         

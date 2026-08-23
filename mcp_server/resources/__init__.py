@@ -87,7 +87,7 @@ async def read_resource(uri: str, session=None) -> Any:
         if len(parts) != 2:
             raise ValueError("Invalid URI format")
         
-        provider_name, path = parts
+        provider_name, _path = parts
         
         provider = get_provider(provider_name)
         if not provider:

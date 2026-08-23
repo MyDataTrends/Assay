@@ -105,7 +105,7 @@ def render_agent_control():
                     try:
                         dt = datetime.fromisoformat(last_run["timestamp"])
                         last_run_time = dt.strftime("%Y-%m-%d %H:%M")
-                    except:
+                    except Exception:
                         last_run_time = last_run["timestamp"]
                 c4.metric("Last Run", last_run_time)
 

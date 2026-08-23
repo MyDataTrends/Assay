@@ -433,7 +433,7 @@ class SessionContext:
         # Add dataset memory estimates
         total_rows = 0
         total_cols = 0
-        for name, df in self.datasets.items():
+        for _name, df in self.datasets.items():
             total_rows += len(df)
             total_cols += len(df.columns)
         stats["total_dataset_rows"] = total_rows

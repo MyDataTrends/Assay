@@ -120,7 +120,7 @@ def test_tool_call_completes_while_client_holds_stdin_open(client):
     client.recv(1)
 
     started = time.time()
-    payload, meta = client.call(2, "connect_file", {"path": "datasets/oil.csv"})
+    payload, _meta = client.call(2, "connect_file", {"path": "datasets/oil.csv"})
     elapsed = time.time() - started
 
     assert payload["success"] is True

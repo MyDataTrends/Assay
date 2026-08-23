@@ -213,7 +213,7 @@ def generate_figures_html(figures: list[Any]) -> str:
     
     html = '<div class="section"><h2>📈 Visualizations</h2>'
     
-    for i, fig in enumerate(figures):
+    for _i, fig in enumerate(figures):
         if fig is None:
             continue
             
@@ -375,7 +375,7 @@ def generate_chat_history_html(chat_history: list[dict]) -> str:
 
 def generate_html_report(
     df: pd.DataFrame,
-    result: dict[str, Any] = None,
+    result: dict[str, Any] | None = None,
     figures: list[Any] | None = None,
     chat_history: list[dict] | None = None,
     title: str = "Data Analysis Report",
@@ -438,7 +438,7 @@ def generate_html_report(
 
 def generate_report_bytes(
     df: pd.DataFrame,
-    result: dict[str, Any] = None,
+    result: dict[str, Any] | None = None,
     figures: list[Any] | None = None,
     chat_history: list[dict] | None = None,
     title: str = "Data Analysis Report",
@@ -452,7 +452,7 @@ def generate_report_bytes(
 
 def generate_auto_report_bytes(
     df: pd.DataFrame,
-    result: dict[str, Any] = None,
+    result: dict[str, Any] | None = None,
     title: str = "Data Analysis Report",
     max_charts: int = 3,
     chat_history: list[dict] | None = None,

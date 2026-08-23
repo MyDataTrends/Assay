@@ -15,14 +15,14 @@ _RESULT = {
 
 
 def _build(**overrides):
-    kwargs = dict(
-        result=_RESULT,
-        claim="Rates drive churn",
-        audience="decision_maker",
-        confound_tags=[{"description": "Sales data excludes returns", "severity": "high"}],
-        data_name="sales.csv",
-        source_ref="Assay run abc123",
-    )
+    kwargs = {
+        "result": _RESULT,
+        "claim": "Rates drive churn",
+        "audience": "decision_maker",
+        "confound_tags": [{"description": "Sales data excludes returns", "severity": "high"}],
+        "data_name": "sales.csv",
+        "source_ref": "Assay run abc123",
+    }
     kwargs.update(overrides)
     return build_presentation(**kwargs)
 

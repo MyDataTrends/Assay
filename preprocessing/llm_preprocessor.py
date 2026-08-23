@@ -152,13 +152,13 @@ def score_similarity(uploaded_df: pd.DataFrame, datalake_dfs: dict) -> list:
         
     uploaded_metadata = parse_metadata(uploaded_df)
     uploaded_vector = pd.DataFrame(uploaded_metadata["summary"]).values.flatten()
-    uploaded_tags = set(str(col).lower() for col in uploaded_metadata["columns"])
+    uploaded_tags = {str(col).lower() for col in uploaded_metadata["columns"]}
 
     similarity_scores = {}
     for file_name, datalake_df in datalake_dfs.items():
         datalake_metadata = parse_metadata(datalake_df)
         datalake_vector = pd.DataFrame(datalake_metadata["summary"]).values.flatten()
-        datalake_tags = set(str(col).lower() for col in datalake_metadata["columns"])
+        datalake_tags = {str(col).lower() for col in datalake_metadata["columns"]}
 
         # Vector similarity based on dataset summaries
         vec_score = cosine_similarity([uploaded_vector], [datalake_vector])[0][0]

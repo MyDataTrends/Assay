@@ -15,7 +15,7 @@ viz_category.name = "visualization"
 viz_category.description = "Chart generation and visualization tools"
 
 
-def _export_fig(fig, export_format: str, chart_id: str, extra: dict = None):
+def _export_fig(fig, export_format: str, chart_id: str, extra: dict | None = None):
     """Shared helper to export a Plotly figure in the requested format."""
     result = {"chart_id": chart_id}
     if extra:

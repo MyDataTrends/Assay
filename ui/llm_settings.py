@@ -40,7 +40,7 @@ def render_llm_settings():
     """
     _load_env()
     registry = _get_registry()
-    ProviderType, DOWNLOADABLE_MODELS = _get_provider_base()
+    _ProviderType, DOWNLOADABLE_MODELS = _get_provider_base()
     
     st.header("🤖 LLM Model Manager")
     st.caption("Configure which AI model powers Assay's analysis")
@@ -271,7 +271,7 @@ def render_llm_settings():
                                 test_creds = get_kaggle_credentials(session_password)
                                 if test_creds and test_creds.get("username"):
                                     password_verified = True
-                            except:
+                            except Exception:
                                 pass
                         
                         if password_verified:
@@ -502,9 +502,11 @@ def render_llm_settings():
                     progress_bar = st.progress(0)
                     status_text = st.empty()
                     
-                    def update_progress(percent, status):
-                        progress_bar.progress(int(percent))
-                        status_text.text(status)
+                    def update_progress(percent, status, bar=progress_bar, text=status_text):
+                        # Widgets bound as defaults: the enclosing loop rebinds
+                        # progress_bar/status_text for each model row
+                        bar.progress(int(percent))
+                        text.text(status)
                     
                     path = download_model(model_id, progress_callback=update_progress)
                     

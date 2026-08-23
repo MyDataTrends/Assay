@@ -106,7 +106,7 @@ ignore = [
     "E402",    # entry points must fix sys.path before importing the package
     "B008",    # function calls in argument defaults (Streamlit/FastAPI idiom)
     "RUF012",  # ClassVar annotations on mutable defaults: noisy for tool/agent registries
-    "UP038",   # isinstance tuples: no benefit at this target version
+    "RUF001",  # "ambiguous" unicode: prose here deliberately uses en/em dashes and arrows
 ]
 
 [tool.ruff.lint.per-file-ignores]

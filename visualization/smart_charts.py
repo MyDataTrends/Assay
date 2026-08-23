@@ -254,7 +254,7 @@ def recommend_charts(df: pd.DataFrame, max_recommendations: int = 5) -> list[Cha
                     confidence=0.8,
                     priority=3
                 ))
-        except:
+        except Exception:
             pass
     
     # =====================================================

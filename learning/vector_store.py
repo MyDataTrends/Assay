@@ -54,7 +54,7 @@ class VectorStore:
                    code: str, 
                    embedding: np.ndarray, 
                    explanation: str = "",
-                   metadata: dict[str, Any] = None,
+                   metadata: dict[str, Any] | None = None,
                    source: str = "user_feedback") -> int:
         """
         Add a new code example to the store.

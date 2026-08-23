@@ -207,7 +207,7 @@ def render_feedback_buttons(
         st.caption("✓ Feedback recorded")
         return None
     
-    col1, col2, col3 = st.columns([1, 1, 10])
+    col1, col2, _col3 = st.columns([1, 1, 10])
     
     result = None
     
@@ -252,7 +252,7 @@ def render_feedback_with_comment(
         return None
     
     with st.expander("💬 Provide Feedback", expanded=False):
-        col1, col2 = st.columns(2)
+        col1, _col2 = st.columns(2)
         
         with col1:
             rating = st.radio(

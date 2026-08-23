@@ -243,7 +243,7 @@ def demo_analyzer_selection():
     from orchestration.analysis_selector import select_analyzer
     
     print("\n📋 Available analyzers:")
-    for name, analyzer_cls in REGISTRY.items():
+    for name, _analyzer_cls in REGISTRY.items():
         print(f"   • {name}")
     
     # Load sample data

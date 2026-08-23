@@ -24,7 +24,10 @@ import sqlite3
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # import cycle: cascade_planner imports this module at runtime
+    from orchestration.cascade_planner import ExecutionPlan, ExecutionResult
 
 logger = logging.getLogger(__name__)
 
@@ -306,7 +309,7 @@ class PlanLearner:
         
         # Extract inputs from resolved_inputs_map
         input_mappings = {}
-        for step_id, inputs in resolved_inputs_map.items():
+        for _step_id, inputs in resolved_inputs_map.items():
             for key, val in inputs.items():
                 # Skip context/large objects and internal references
                 if key in ["df", "context", "operations"]:
@@ -527,7 +530,7 @@ class PlanLearner:
         """Get all tool weights, optionally filtered by intent."""
         self._load_cache()
         result = {}
-        for key, weight in self._weight_cache.items():
+        for _key, weight in self._weight_cache.items():
             if intent is None or weight.intent == intent:
                 result[weight.tool_name] = weight.weight
         return result

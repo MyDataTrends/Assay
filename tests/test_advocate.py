@@ -72,7 +72,7 @@ class TestAdvocateAgent:
 
     def test_issue_types_have_labels(self):
         """All issue types map to GitHub labels."""
-        for type_name, info in ISSUE_TYPES.items():
+        for _type_name, info in ISSUE_TYPES.items():
             assert "labels" in info
             assert len(info["labels"]) >= 1
             assert "emoji" in info

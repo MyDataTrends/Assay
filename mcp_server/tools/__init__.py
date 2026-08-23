@@ -9,7 +9,10 @@ import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Type, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Type, Union
+
+if TYPE_CHECKING:  # import cycle: server imports this package to register tools
+    from ..server import MCPServer, ToolDefinition
 
 logger = logging.getLogger(__name__)
 

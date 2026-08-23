@@ -263,7 +263,7 @@ def init_registry(db_path: Path = DEFAULT_REGISTRY_PATH) -> None:
 
 
 def populate_registry(
-    sources: list[PublicDataSource] = None,
+    sources: list[PublicDataSource] | None = None,
     db_path: Path = DEFAULT_REGISTRY_PATH,
 ) -> None:
     """Populate the registry with data source definitions."""
@@ -476,7 +476,7 @@ def generate_census_income_data() -> pd.DataFrame:
     states = ["CA", "NY", "TX", "FL", "IL", "PA", "OH", "GA", "NC", "MI"]
     
     for state in states:
-        for i in range(50):  # 50 ZIPs per state
+        for _i in range(50):  # 50 ZIPs per state
             zip_code = f"{random.randint(10000, 99999)}"
             # Income varies by "region"
             base_income = random.randint(35000, 120000)

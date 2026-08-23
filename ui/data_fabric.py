@@ -12,7 +12,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 
-def render_data_fabric_tab(df: pd.DataFrame, meta: list = None):
+def render_data_fabric_tab(df: pd.DataFrame, meta: list | None = None):
     """
     Render the main Data Fabric view.
     """
@@ -106,7 +106,7 @@ def render_lineage_graph(df: pd.DataFrame, meta: list):
 
     edge_trace = go.Scatter(
         x=edge_x, y=edge_y,
-        line=dict(width=1, color='#888'),
+        line={"width": 1, "color": '#888'},
         hoverinfo='none',
         mode='lines')
 
@@ -135,20 +135,20 @@ def render_lineage_graph(df: pd.DataFrame, meta: list):
         hoverinfo='text',
         text=node_text,
         textposition="top center",
-        marker=dict(
-            showscale=False,
-            color=node_color,
-            size=20,
-            line_width=2))
+        marker={
+            "showscale": False,
+            "color": node_color,
+            "size": 20,
+            "line_width": 2})
 
     fig = go.Figure(data=[edge_trace, node_trace],
                 layout=go.Layout(
                     showlegend=False,
                     hovermode='closest',
-                    margin=dict(b=0,l=0,r=0,t=0),
+                    margin={"b": 0,"l": 0,"r": 0,"t": 0},
                     plot_bgcolor='rgba(0,0,0,0)',
-                    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False),
-                    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False))
+                    xaxis={"showgrid": False, "zeroline": False, "showticklabels": False},
+                    yaxis={"showgrid": False, "zeroline": False, "showticklabels": False})
                 )
     
     st.plotly_chart(fig, use_container_width=True)
@@ -314,7 +314,7 @@ def render_auto_discovery_section():
             
             # Auth info container
             with st.container():
-                col1, col2 = st.columns([3, 1])
+                col1, _col2 = st.columns([3, 1])
                 
                 with col1:
                     st.markdown(f"**Authentication Type:** `{result.get('auth_type', 'api_key')}`")
@@ -443,7 +443,7 @@ def render_auto_discovery_section():
         st.markdown("---")
         st.markdown(f"**Found {len(discovered)} potential data sources for:** _{ctx.preferences.get('last_discovery_query', '')}_")
         
-        for i, api in enumerate(discovered):
+        for _i, api in enumerate(discovered):
             confidence_icon = {
                 "high": "🟢",
                 "medium": "🟡", 

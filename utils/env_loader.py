@@ -10,7 +10,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
-def load_env(env_path: Path = None) -> bool:
+def load_env(env_path: Path | None = None) -> bool:
     """
     Load environment variables from .env file.
     
