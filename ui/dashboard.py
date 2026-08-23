@@ -870,9 +870,60 @@ def render_results():
     
     if not recommendations:
         recommendations.append("✅ **Looking Good!**: Your analysis completed successfully. Explore the visualizations above for insights.")
-    
+
     for rec in recommendations:
         st.info(rec)
+
+    # ========== BUILD PRESENTATION (P2-5, Persuade stage) ==========
+    st.markdown("---")
+    st.markdown("## 🎤 Build Presentation")
+    st.caption("Distill this analysis into a self-contained brief for a specific audience.")
+
+    pres_col1, pres_col2 = st.columns([1, 2])
+    with pres_col1:
+        audience_label = st.selectbox(
+            "Who is the audience?",
+            ["Collaborator", "Decision-maker", "Myself"],
+        )
+    with pres_col2:
+        claim = st.text_input(
+            "What is the core claim?",
+            placeholder="e.g. Rising rates are driving churn in the west region",
+        )
+
+    if claim:
+        try:
+            from reports.presentation_builder import build_presentation
+            _confounds = []
+            try:
+                from orchestration.confound_tags import get_confound_store
+                _pid = st.session_state.get("active_project_id")
+                if _pid:
+                    _confounds = get_confound_store().get_tags(
+                        _pid, domain=st.session_state.get("data_name"), limit=5)
+            except Exception:
+                pass
+            _audience_map = {"Collaborator": "collaborator",
+                             "Decision-maker": "decision_maker",
+                             "Myself": "self"}
+            html_out = build_presentation(
+                result,
+                claim,
+                audience=_audience_map[audience_label],
+                confound_tags=_confounds,
+                data_name=st.session_state.get("data_name", ""),
+                source_ref=f"Assay run {result.get('run_id', '')}",
+            )
+            st.download_button(
+                "📄 Download presentation (HTML)",
+                html_out,
+                file_name="assay_brief.html",
+                mime="text/html",
+            )
+        except Exception as e:
+            st.error(f"Presentation build failed: {e}")
+    else:
+        st.caption("Enter a core claim to generate the brief.")
 
 # ============================================================================
 # CHAT PAGE
