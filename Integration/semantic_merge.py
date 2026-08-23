@@ -142,6 +142,22 @@ def _attempt_merge(
     return None
 
 
+def _is_self_merge(df_user: pd.DataFrame, table_df: pd.DataFrame,
+                   overlap_threshold: float = 0.8) -> bool:
+    """True when a candidate table is really the user's own dataset.
+
+    Enrichment means adding columns the user does not have. A candidate that
+    shares nearly all of their columns is the same table (or a copy of it),
+    and merging it back in is leakage, not enrichment.
+    """
+    user_cols = {str(c).lower() for c in df_user.columns}
+    table_cols = {str(c).lower() for c in table_df.columns}
+    if not user_cols or not table_cols:
+        return False
+    shared = len(user_cols & table_cols)
+    return shared / len(user_cols) >= overlap_threshold
+
+
 def rank_and_merge(
     df_user: pd.DataFrame,
     column_meta: list[ColumnMeta],
@@ -178,7 +194,16 @@ def rank_and_merge(
         if table_df is None:
             failed_merges.append({"table": name, "reason": "load_failed"})
             continue
-            
+
+        if _is_self_merge(current_df, table_df):
+            # The bundled sample datasets live in the same directory used as
+            # the enrichment corpus, so analysing a sample would otherwise
+            # join it to itself — re-introducing the target as a _y column and
+            # producing a meaningless near-perfect score.
+            failed_merges.append({"table": name, "reason": "same_dataset"})
+            continue
+
+
         table_meta = get_table_metadata(name, db_path=_INDEX_DB)
         u_df, t_df, join_keys, method = synthesise_join_keys(
             current_df, table_df, column_meta, table_meta

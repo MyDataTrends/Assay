@@ -71,6 +71,32 @@ def test_evaluate_model_handles_categorical_target():
         assert isinstance(metrics[key], float)
 
 
+def test_self_merge_is_rejected(telco):
+    """The bundled samples double as the enrichment corpus.
+
+    Without this guard, analysing a sample joins it to itself and drags the
+    target back in as a _y column — a meaningless near-perfect score.
+    """
+    from Integration.semantic_merge import _is_self_merge
+
+    assert _is_self_merge(telco, telco.copy()) is True
+    # A copy with a couple of extra columns is still the same table
+    near = telco.copy()
+    near["extra_1"] = 0
+    assert _is_self_merge(telco, near) is True
+
+
+def test_genuine_enrichment_table_is_not_rejected(telco):
+    from Integration.semantic_merge import _is_self_merge
+
+    reference = pd.DataFrame({
+        "customerID": telco["customerID"].head(10),
+        "median_income": range(10),
+        "population": range(10),
+    })
+    assert _is_self_merge(telco, reference) is False
+
+
 def test_evaluate_model_still_reports_regression_metrics():
     class LinearModel:
         def predict(self, X):
