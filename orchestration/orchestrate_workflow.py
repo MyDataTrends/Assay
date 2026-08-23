@@ -35,8 +35,14 @@ def orchestrate_workflow(
     user_labels: dict[str, str] | None = None,
     run_id: str | None = None,
     diagnostics_config: dict | None = None,
+    analysis_type: str | None = None,
 ):
-    """Entry point for running the workflow via ``WorkflowManager``."""
+    """Entry point for running the workflow via ``WorkflowManager``.
+
+    ``analysis_type`` is the user's analysis-mode selection: "auto",
+    "descriptive", or "predictive". Note this is distinct from ``category``,
+    which is a data-domain tag consumed by semantic enrichment.
+    """
     df = None
     if datalake_dfs:
         df = next(iter(datalake_dfs.values()), None)
@@ -81,7 +87,23 @@ def orchestrate_workflow(
             return msg or {"error": "quota_exceeded"}
         warning = msg.get("warning") if msg else None
 
-    result = manager.select_and_run_analysis()
+    intent = None
+    if analysis_type == "descriptive":
+        intent = {
+            "modeling_decision": {
+                "modeling_required": False,
+                "reasoning": "User selected Descriptive Only for this analysis.",
+            }
+        }
+    elif analysis_type == "predictive":
+        intent = {
+            "modeling_decision": {
+                "modeling_required": True,
+                "reasoning": "User selected Predictive Modeling for this analysis.",
+            }
+        }
+
+    result = manager.select_and_run_analysis(intent=intent)
     if result:
         if warning:
             result["warning"] = warning
@@ -100,7 +122,7 @@ def orchestrate_workflow(
     manager.trigger_agent_actions()
     return manager.result or {}
 
-def run_workflow(data: pd.DataFrame, target: str = None):
+def run_workflow(data: pd.DataFrame, target: str = None, analysis_type: str = None):
     """
     UI entry point for "Start Analysis".
 
@@ -111,6 +133,7 @@ def run_workflow(data: pd.DataFrame, target: str = None):
     Args:
         data (pd.DataFrame): The input dataset for processing.
         target (str, optional): The target column name. Defaults to None.
+        analysis_type (str, optional): "auto", "descriptive", or "predictive".
 
     Returns:
         dict: The result of the workflow execution.
@@ -139,6 +162,7 @@ def run_workflow(data: pd.DataFrame, target: str = None):
             file_name=file_name,
             datalake_dfs={file_name: data},
             target_column=target,
+            analysis_type=analysis_type,
         )
 
         if result and not result.get('error'):

@@ -439,12 +439,17 @@ def render_analyze():
         
         # Analysis type
         st.markdown("#### 📈 Analysis Type")
+        _ANALYSIS_TYPE_LABELS = {
+            "🤖 Auto (Recommended)": "auto",
+            "📊 Descriptive Only": "descriptive",
+            "🔮 Predictive Modeling": "predictive",
+        }
         analysis_type = st.radio(
             "Choose analysis approach",
-            ["🤖 Auto (Recommended)", "📊 Descriptive Only", "🔮 Predictive Modeling"],
+            list(_ANALYSIS_TYPE_LABELS),
             horizontal=True,
         )
-        st.session_state.analysis_type = analysis_type
+        st.session_state.analysis_type = _ANALYSIS_TYPE_LABELS.get(analysis_type, "auto")
         
         # Advanced options
         with st.expander("⚙️ Advanced Options"):
@@ -474,6 +479,7 @@ def render_analyze():
                     result = run_workflow(
                         data,
                         target=st.session_state.get("target_column"),
+                        analysis_type=st.session_state.get("analysis_type", "auto"),
                     )
                     st.session_state.result = result
                     
