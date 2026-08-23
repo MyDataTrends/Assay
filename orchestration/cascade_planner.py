@@ -667,6 +667,14 @@ class CascadePlanner:
 
             resolved_inputs_map[step.step_id] = resolved_inputs
 
+            # Record scalar resolved inputs for provenance / notebook export
+            step.metadata["resolved_inputs"] = {
+                k: v for k, v in resolved_inputs.items()
+                if isinstance(v, (str, int, float, bool, list, dict))
+                and k not in ("df", "context")
+                and not (isinstance(v, str) and v.startswith("__"))
+            }
+
             # Semantic Validation (Auto-fix columns)
             corrections = self._validate_semantic_inputs(step.tool, resolved_inputs, context)
             if corrections:

@@ -946,6 +946,10 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
         "intent": result.get("intent", ""),
         "intent_method": result.get("intent_method", ""),
         "steps": result.get("steps", []),
+        "query": prompt,
+        "persona": result.get("persona"),
+        "dataset": st.session_state.get("data_name"),
+        "success": True,
         "interaction_id": _log_chat_interaction(prompt, content, success=True),
     }
 
@@ -987,6 +991,20 @@ def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
                             st.markdown(line)
                             if s.get("error"):
                                 st.caption(f"error: {s['error']}")
+
+                # Distill stage (ADR-004): export the run as a Jupyter notebook
+                if steps and msg.get("success"):
+                    try:
+                        from artifacts.notebook_builder import build_notebook
+                        st.download_button(
+                            "📓 Export as notebook",
+                            build_notebook(msg),
+                            file_name="assay_analysis.ipynb",
+                            mime="application/x-ipynb+json",
+                            key=f"nb_{idx}",
+                        )
+                    except Exception as e:
+                        st.caption(f"Notebook export unavailable: {e}")
 
             # Feedback buttons (thumbs up/down -> InteractionLogger rating)
             interaction_id = msg.get("interaction_id")

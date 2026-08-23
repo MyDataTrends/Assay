@@ -122,6 +122,11 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
                 "error": step.error,
                 "output_preview": str(step.result)[:200] if step.result is not None else None,
                 "input_resolution": step.metadata.get("input_resolution", []),
+                "resolved_inputs": step.metadata.get("resolved_inputs", {}),
+                "code_generated": (
+                    step.result.get("code_generated")
+                    if isinstance(step.result, dict) else None
+                ),
             }
             for i, step in enumerate(plan.steps)
         ]
@@ -130,6 +135,8 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
             "success": result.success,
             "output": result.output,
             "error": result.error,
+            "query": query,
+            "persona": plan.metadata.get("persona"),
             "intent": plan.intent.value,
             "intent_method": routing.get("method", ""),
             "plan_id": plan.plan_id,
