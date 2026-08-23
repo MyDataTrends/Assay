@@ -77,8 +77,8 @@ class TestSessionManager:
         from mcp_server.session import SessionManager
         manager = SessionManager(max_sessions=2)
         s1 = manager.create_session()
-        s2 = manager.create_session()
-        s3 = manager.create_session()  # Should evict s1
+        manager.create_session()
+        manager.create_session()  # Should evict s1
         
         assert manager.get_session_count() == 2
         assert manager.get_session(s1.session_id) is None

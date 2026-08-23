@@ -164,11 +164,10 @@ class WorkflowManager:
             self.result = {"error": "No data"}
             return self.result
         modeling_required = True
-        reasoning = ""
         if intent and intent.get("modeling_decision"):
             md = intent["modeling_decision"]
             modeling_required = md.get("modeling_required", True)
-            reasoning = md.get("reasoning", "")
+            md.get("reasoning", "")
 
         if not modeling_required:
             from orchestration.analysis_selector import select_analyzer

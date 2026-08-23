@@ -30,7 +30,10 @@ def render_replay_panel():
     st.subheader("🔄 Replay Failed Executions")
     
     try:
-        from orchestration import get_artifact_store, get_planner
+        from orchestration import (  # noqa: F401 - probe: presence of the import is the check
+            get_artifact_store,
+            get_planner,
+        )
         
         store = get_artifact_store()
         failed_runs = store.list_recent(limit=10, failed_only=True)

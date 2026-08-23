@@ -431,7 +431,7 @@ class MCPServer:
                 # Check directly
                 content = await read_resource(uri, session=self.session_manager.get_last_session())
             except Exception as e:
-                raise ValueError(f"Resource not found or error reading: {e}")
+                raise ValueError(f"Resource not found or error reading: {e}") from e
         
         return {
             "contents": [

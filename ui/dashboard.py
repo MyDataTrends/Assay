@@ -696,7 +696,6 @@ def render_results():
         metrics = result.get("metrics", {})
         score = metrics.get("score") or metrics.get("accuracy") or metrics.get("r2")
         score_display = f"{score:.1%}" if score and score <= 1 else (f"{score:.2f}" if score else "N/A")
-        score_color = "#38ef7d" if score and score > 0.7 else ("#ffd93d" if score and score > 0.5 else "#ff6b6b")
         st.markdown(f"""
         <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); 
                     padding: 1rem; border-radius: 0.5rem; text-align: center;">

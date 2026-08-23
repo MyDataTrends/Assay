@@ -87,7 +87,7 @@ class TestEngineerAgent:
 
     def test_gap_report_format(self, engineer):
         """Gap report contains expected markdown structure."""
-        result = engineer.run()
+        engineer.run()
         report = engineer.kb.read_doc("product/vision_gap_analysis.md")
 
         assert "| Subsystem |" in report

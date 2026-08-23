@@ -148,7 +148,7 @@ def score_similarity(uploaded_df: pd.DataFrame, datalake_dfs: dict) -> list:
     try:
         from sklearn.metrics.pairwise import cosine_similarity
     except ImportError:
-        raise RuntimeError("scikit-learn is required for similarity scoring")
+        raise RuntimeError("scikit-learn is required for similarity scoring") from None
         
     uploaded_metadata = parse_metadata(uploaded_df)
     uploaded_vector = pd.DataFrame(uploaded_metadata["summary"]).values.flatten()

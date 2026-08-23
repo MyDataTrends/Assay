@@ -79,12 +79,12 @@ class AdvocateAgent(BaseAgent):
                 issue_num = issue["number"]
                 title = issue.get("title", "")
                 body = issue.get("body", "")
-                labels = [l["name"] for l in issue.get("labels", [])]
-                updated_at = issue.get("updated_at", "")
+                labels = [label["name"] for label in issue.get("labels", [])]
+                issue.get("updated_at", "")
 
                 # Skip already-labeled issues (already processed)
                 agent_labels = {"bug", "enhancement", "question", "documentation", "security"}
-                if any(l in agent_labels for l in labels):
+                if any(label in agent_labels for label in labels):
                     continue
 
                 # Classify
@@ -228,7 +228,7 @@ class AdvocateAgent(BaseAgent):
                 continue
 
             updated_str = issue.get("updated_at", "")
-            labels = [l["name"] for l in issue.get("labels", [])]
+            labels = [label["name"] for label in issue.get("labels", [])]
 
             if "stale" in labels:
                 continue

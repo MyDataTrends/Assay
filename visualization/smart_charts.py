@@ -163,14 +163,14 @@ def recommend_charts(df: pd.DataFrame, max_recommendations: int = 5) -> list[Cha
     """
     profiles = profile_dataframe(df)
     recommendations = []
-    n_rows = len(df)
+    len(df)
     
     # Categorize columns by role
     temporal_cols = [p.name for p in profiles.values() if p.role == ColumnRole.TEMPORAL]
     numeric_cols = [p.name for p in profiles.values() if p.role in [ColumnRole.NUMERIC_CONTINUOUS, ColumnRole.NUMERIC_DISCRETE, ColumnRole.PROPORTION]]
     categorical_cols = [p.name for p in profiles.values() if p.role == ColumnRole.CATEGORICAL]
-    categorical_high_cols = [p.name for p in profiles.values() if p.role == ColumnRole.CATEGORICAL_HIGH]
-    boolean_cols = [p.name for p in profiles.values() if p.role == ColumnRole.BOOLEAN]
+    [p.name for p in profiles.values() if p.role == ColumnRole.CATEGORICAL_HIGH]
+    [p.name for p in profiles.values() if p.role == ColumnRole.BOOLEAN]
     
     # =====================================================
     # RULE 1: Time Series (highest priority)

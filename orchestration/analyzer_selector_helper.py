@@ -75,7 +75,7 @@ class AnalyzerSelector:
         run_id = run_id or str(uuid4())
         model_dir = Path(os.getenv("LOCAL_DATA_DIR", "local_data")) / "models" / run_id
         model_dir.mkdir(parents=True, exist_ok=True)
-        model_path = model_dir / "best_model"
+        model_dir / "best_model"
 
         column_meta = infer_column_meta(df)
         result = self._run_pipeline(df, column_meta, target_column, datalake_dfs)

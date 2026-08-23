@@ -8,8 +8,8 @@ import streamlit as st
 
 try:
     import plotly.express as px
-    import plotly.graph_objects as go
-    from plotly.subplots import make_subplots
+    import plotly.graph_objects as go  # noqa: F401 - probe: presence of the import is the check
+    from plotly.subplots import make_subplots  # noqa: F401 - probe: presence of the import is the check
     PLOTLY_AVAILABLE = True
 except ImportError:
     PLOTLY_AVAILABLE = False

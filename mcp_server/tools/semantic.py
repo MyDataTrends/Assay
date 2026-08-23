@@ -488,7 +488,7 @@ class SemanticEnrichTool(BaseTool):
     async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         dataset_id = arguments["dataset_id"]
         category = arguments.get("category")
-        datalake_path = arguments.get("datalake_path", "datasets")
+        arguments.get("datalake_path", "datasets")
         
         if not session:
             return error_response("Session required")

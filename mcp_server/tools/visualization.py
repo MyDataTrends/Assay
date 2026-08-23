@@ -130,7 +130,7 @@ class CreateChartTool(BaseTool):
         
         try:
             import plotly.express as px
-            import plotly.graph_objects as go
+            import plotly.graph_objects as go  # noqa: F401 - probe: presence of the import is the check
         except ImportError:
             return error_response("Plotly required: pip install plotly")
         

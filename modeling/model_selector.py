@@ -298,7 +298,7 @@ def run_regression(X: pd.DataFrame, y: pd.Series, test_size: float = 0.2) -> dic
     test_metrics["mae"] = float(mean_absolute_error(y_test, test_preds))
     
     # Also evaluate on TRAIN set (for comparison)
-    train_preds = model.predict(X_train)
+    model.predict(X_train)
     train_metrics = evaluate_model(model, X_train, y_train)
     
     # Full predictions for visualization

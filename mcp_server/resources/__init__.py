@@ -18,7 +18,7 @@ import abc
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -99,4 +99,4 @@ async def read_resource(uri: str, session=None) -> Any:
         raise
     except Exception as e:
         logger.error(f"Error reading resource {uri}: {e}")
-        raise RuntimeError(f"Failed to read resource: {e}")
+        raise RuntimeError(f"Failed to read resource: {e}") from e

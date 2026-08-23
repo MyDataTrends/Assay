@@ -154,7 +154,7 @@ class WorkflowAnalyzeTool(BaseTool):
         if df is None:
             return error_response("Dataset not found")
         
-        intent = arguments.get("intent", {})
+        arguments.get("intent", {})
         
         try:
             from orchestration.analysis_selector import select_analyzer

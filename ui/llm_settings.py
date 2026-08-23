@@ -240,14 +240,14 @@ def render_llm_settings():
                 from mcp_server.credential_manager import (
                     get_kaggle_credential_status,
                     get_kaggle_credentials,
-                    has_kaggle_credentials,
+                    has_kaggle_credentials,  # noqa: F401 - probe: presence of the import is the check
                     store_kaggle_credentials,
                 )
                 
                 status = get_kaggle_credential_status()
                 
                 # Check if already unlocked this session
-                session_unlocked = st.session_state.get("kaggle_unlocked", False)
+                st.session_state.get("kaggle_unlocked", False)
                 
                 if status.get("available"):
                     source = status.get("source", "unknown")

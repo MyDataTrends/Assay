@@ -45,7 +45,7 @@ def test_discovery():
     print("\n--- Test 3: Key Resolution (Census) ---")
     # Simulate an discovered API object
     from mcp_server.discovery_agent import DiscoveredAPI
-    census_api = DiscoveredAPI(name="US Census Bureau", description="Test", base_url="test", source="llm_knowledge")
+    DiscoveredAPI(name="US Census Bureau", description="Test", base_url="test", source="llm_knowledge")
     resolved_key = agent._resolve_api_key("US Census Bureau")
     
     if resolved_key:

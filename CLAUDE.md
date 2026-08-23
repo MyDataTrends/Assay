@@ -51,7 +51,14 @@ All agents inherit from `BaseAgent` (`agents/base.py`). Communication is via art
 - **Security**: Use `utils.security.secure_join()` for all file paths. Restricted globals for `exec()`. Never send row-level PII to LLM — schema/metadata only.
 - **Config**: All settings in `config/__init__.py` via env vars with sensible defaults. Feature flags in `config/feature_flags.py`. Use `get_bool()`, `get_int()`, `get_env()`.
 - **Logging**: Use `utils.logging.get_logger(__name__)`. JSON structured logging. Redaction enabled by default.
-- **Testing**: pytest. Tests in `tests/` and some inline `test_*.py` files. Run: `pytest tests/ -v`. Conftest in `tests/conftest.py`.
+- **Testing**: pytest. Tests live in `tests/` **and** inline `test_*.py` files under
+  `Integration/`, `preprocessing/`, `modeling/`, `feedback/` — run bare `pytest` to get all
+  374; `pytest tests/` silently skips the inline ones. Conftest in `tests/conftest.py`;
+  the repo-level `conftest.py` stubs LLM calls so the suite never hits a paid API.
+- **Linting**: `ruff check .` — config is explicit in `pyproject.toml`. Baseline is 51
+  known findings: 18 `B905` (zip `strict=`, needs per-site review since it changes runtime
+  behavior on length mismatch) and ~33 formatting items with no autofix. Anything beyond
+  that is new debt.
 - **Error handling**: Three-strategy fallback pattern (LLM → deterministic → safe default). Use `config.feature_flags.diagnostic_raise()` instead of silent swallowing.
 
 ## File Layout Cheat Sheet

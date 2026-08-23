@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 # Import diagnostics
 try:
-    from ui.diagnostics import capture_error, get_diagnostics
+    from ui.diagnostics import capture_error, get_diagnostics  # noqa: F401 - probe: presence of the import is the check
     DIAGNOSTICS_AVAILABLE = True
 except ImportError:
     DIAGNOSTICS_AVAILABLE = False

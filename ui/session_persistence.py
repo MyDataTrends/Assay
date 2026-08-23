@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 # Import diagnostics for logging
 try:
-    from ui.diagnostics import capture_error, get_diagnostics
+    from ui.diagnostics import capture_error, get_diagnostics  # noqa: F401 - probe: presence of the import is the check
     DIAGNOSTICS_AVAILABLE = True
 except ImportError:
     DIAGNOSTICS_AVAILABLE = False
@@ -284,7 +284,7 @@ class SessionPersistence:
                 
                 # Restore to session context
                 from ui.session_context import KEYS, get_context
-                ctx = get_context()
+                get_context()
                 
                 st.session_state[KEYS["chat_history"]] = snapshot.chat_history
                 st.session_state[KEYS["action_log"]] = snapshot.action_log

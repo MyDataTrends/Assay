@@ -133,7 +133,7 @@ class MarketingAgent(BaseAgent):
                 stderr=subprocess.DEVNULL,
                 timeout=15,
             )
-            lines = [l.strip() for l in output.decode("utf-8", errors="replace").splitlines() if l.strip()]
+            lines = [line_.strip() for line_ in output.decode("utf-8", errors="replace").splitlines() if line_.strip()]
             return lines
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired, FileNotFoundError):
             logger.debug("git log unavailable, returning empty commit list")

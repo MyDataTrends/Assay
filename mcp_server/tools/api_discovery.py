@@ -563,7 +563,7 @@ class GenerateDynamicConnectorTool(BaseTool):
     async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         docs_url = arguments.get("docs_url", "").strip()
         api_key = arguments.get("api_key")
-        api_name = arguments.get("api_name")
+        arguments.get("api_name")
         
         if not docs_url:
             return error_response("docs_url is required")

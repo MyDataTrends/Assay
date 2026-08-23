@@ -265,7 +265,7 @@ JSON:
                     try:
                         data = json.loads(match.group(0))
                     except Exception:
-                        raise ValueError("Found JSON-like block but failed to parse")
+                        raise ValueError("Found JSON-like block but failed to parse") from None
                 else:
                     # 3. Regex fallback for key fields
                     score_match = re.search(r'"?score"?:\s*(\d)', response)
@@ -280,7 +280,7 @@ JSON:
                             "gap": gap_match.group(1) if gap_match else "Extracted via regex"
                         }
                     else:
-                         raise ValueError(f"No JSON found. Raw: {response[:100]}...")
+                         raise ValueError(f"No JSON found. Raw: {response[:100]}...") from None
             
             return {
                 "score": int(data.get("score", 1)),

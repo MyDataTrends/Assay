@@ -228,19 +228,6 @@ def scan_env_for_connections() -> list[dict[str, Any]]:
     """
     results = []
     
-    patterns = [
-        "DATABASE_URL",
-        "DB_URL",
-        "DB_CONNECTION",
-        "POSTGRES_URL",
-        "POSTGRESQL_URL",
-        "MYSQL_URL",
-        "MONGODB_URL",
-        "MONGO_URL",
-        "REDIS_URL",
-        "SQL_SERVER_URL",
-        "SQLSERVER_URL",
-    ]
     
     # Also check for *_DATABASE_URL patterns
     for key, value in os.environ.items():
@@ -794,7 +781,7 @@ class SuggestConnectionTool(BaseTool):
     
     async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         description = arguments["description"].lower()
-        context = arguments.get("context", {})
+        arguments.get("context", {})
         
         # First, discover available sources
         files = scan_directory_for_data(".", recursive=True)

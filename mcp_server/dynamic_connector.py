@@ -71,7 +71,7 @@ class DocParser:
             
         except requests.RequestException as e:
             logger.error(f"Failed to fetch docs from {url}: {e}")
-            raise ValueError(f"Could not fetch documentation: {e}")
+            raise ValueError(f"Could not fetch documentation: {e}") from e
     
     def parse_openapi(self, content: str) -> dict[str, Any]:
         """Parse OpenAPI/Swagger specification."""
@@ -83,7 +83,7 @@ class DocParser:
                 import yaml
                 spec = yaml.safe_load(content)
             except Exception:
-                raise ValueError("Could not parse as JSON or YAML")
+                raise ValueError("Could not parse as JSON or YAML") from None
         
         # Extract key information
         info = spec.get("info", {})

@@ -44,7 +44,6 @@ class KeyStorage:
             self._fernet = Fernet(key)
         except Exception as e:
             logger.error(f"Failed to load encryption key: {e}")
-            HAS_CRYPTO = False
 
     def save_key(self, service: str, api_key: str):
         """Save a key for a service."""
