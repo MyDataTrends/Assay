@@ -58,8 +58,10 @@ All agents inherit from `BaseAgent` (`agents/base.py`). Communication is via art
 
 ```
 agents/          — Agent implementations + memory + tools
+artifacts/       — Notebook builder (Distill stage; ADR-004)
 catalog/         — Public data source registry + semantic index
 config/          — All configuration, feature flags, model allowlist
+connectors/      — Persona-aware connector registry over public_data (Mine stage)
 Data_Intake/     — Ingestion from S3/API/local
 Integration/     — Semantic merge (auto-join logic)
 learning/        — Vector store, embeddings, cache
@@ -113,25 +115,29 @@ python -m catalog.public_data_sources rebuild
 python -m examples.full_demo
 ```
 
-## Current State & Known Gaps (2026-07)
+## Current State & Known Gaps (2026-08)
 
-- `ui/dashboard.py` is the promoted v2 page-based shell (commit `7e5e707`; the old
-  `ui/dashboard_v2.py` filename no longer exists). Its Chat page is a deterministic keyword
-  responder — it does **not** yet route through CascadePlanner. The retired v1
-  (`legacy/dashboard_v1.py`) contains the working reference wiring: chat via
-  `chat_logic.cascade_execute`, feedback buttons → InteractionLogger, Action Center
-  (`ui/nl_query.py` RAG code-gen), teach mode (VectorStore), learning-progress panel.
-  Keep v1 in `legacy/` until the port reaches parity.
-- Four parallel NL→analysis paths exist: CascadePlanner (the only one measured by `evals/`),
-  `modeling/llm_dynamic_analyzer.py` (v2 Analyze flow), `ui/nl_query.py` code-gen (unmounted),
-  and v2's keyword chat. Direction: consolidate on CascadePlanner and register the code-gen
-  paths as ToolRegistry tools — see `docs/planner_consolidation_plan.md`.
-- Several learning loops are half-wired (write side without read side, or vice versa):
-  tool weights, learned-pattern `fail_count`, `intent_patterns` table, ExampleStore,
-  interaction ratings, `role_corrections`. Full inventory and wiring plan in
+- The 2026-08 work plan (`WORKPLAN.md`) is fully executed: all P0 wiring bugs fixed,
+  P1 connections live, P2 foundations built (persona context, notebook export,
+  confound tags, connector registry, presentation builder). See `git log --grep="P0-\|P1-\|P2-"`.
+- **"Start Analysis" runs the real pipeline**: `ui/dashboard.py` →
+  `orchestration.orchestrate_workflow.run_workflow` → WorkflowManager (model sweep,
+  SHAP, enrichment), with analysis-type, diagnostics, enrichment, and SHAP/advanced-model
+  toggles honored per run. Descriptive-stats fallback remains the safety net.
+- **Chat page** routes: confound recorder → deterministic keyword rung → CascadePlanner
+  via `chat_logic.cascade_execute`, with glass-box provenance, feedback buttons,
+  persona inference, and notebook export. `legacy/dashboard_v1.py` is retired reference
+  only (its chat imports now hit the degraded "chat unavailable" branch).
+- `modeling/llm_dynamic_analyzer.py` remains only as the engine behind
+  `ui/action_center.py` and `ui/agent_control.py` (v1-era surfaces not mounted in v2)
+  — consolidate or retire per `docs/planner_consolidation_plan.md`.
+- **Learning loops closed** for: learned intent patterns (`method="learned"` in routing),
+  tool weights (fallback promotion in plan building), learned-pattern `fail_count`.
+  Still write-only: ExampleStore, interaction ratings, `role_corrections` — see
   `docs/planner_consolidation_plan.md`.
-- `orchestration/orchestrator.py` imports the `chatbot/` module deleted in commit `6967880`
-  — dead code pending removal.
+- **Persistence**: projects + artifacts under `local_data/projects/`
+  (`storage/project_store.py`); confound tags in `local_data/cascade_learning.db`
+  (`orchestration/confound_tags.py`).
 
 ## Current Priorities
 

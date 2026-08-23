@@ -47,9 +47,8 @@ def test_list_artifacts_newest_first(store):
     first = store.add_artifact(project.project_id, "analysis_result", "a", {"n": 1})
     second = store.add_artifact(project.project_id, "analysis_result", "b", {"n": 2})
     arts = store.list_artifacts(project.project_id)
-    assert [a["artifact_id"] for a in arts] == sorted(
-        [first, second], reverse=True
-    )
+    # Ordered by created_at descending: the later artifact comes first
+    assert [a["artifact_id"] for a in arts] == [second, first]
 
 
 def test_list_projects_summarizes(store):

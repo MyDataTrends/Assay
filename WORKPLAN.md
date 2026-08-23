@@ -1,5 +1,30 @@
 # Assay — Work Plan
 
+> ## Status: COMPLETE (2026-08-22)
+>
+> All 16 tickets executed and committed on `feat/planner-provenance-chat-port`
+> (`git log --grep="P0-\|P1-\|P2-"`). Full suite green (339 passed, 1 skipped);
+> planner evals at 100% (24/24). Notable deviations from ticket text, found
+> during the pre-execution code audit:
+>
+> - **P0-1**: an extra latent blocker was fixed — `TextModel` was function-local
+>   and unpicklable, so the WorkflowManager pipeline had never completed
+>   end-to-end. Also, `run_id` is not forwarded (DataPreprocessor treats it as
+>   a tier-gated "rerun"), and two additional `dynamic_analyze` import sites
+>   remain in unmounted v1 surfaces (`ui/action_center.py`, `ui/agent_control.py`).
+> - **P0-2**: the real bug was deeper than the documented wrong key — the
+>   WorkflowManager result carried no importance data at all; it is now
+>   normalized into a top-level `feature_importance` dict.
+> - **P0-4**: `category` is a semantic-enrichment domain tag, not an analysis
+>   mode; analysis type flows via `select_and_run_analysis`'s
+>   `modeling_decision` intent instead.
+> - **P0-6**: the dead `orchestrator` import had already been removed; the fix
+>   became restructuring `run_workflow`'s fallback chain.
+> - **P2-4**: the registry wraps the existing `public_data` connectors instead
+>   of reimplementing them; BLS has no connector yet and is documented as future.
+> - **P2-5**: implemented as a results-page section rather than a tab to avoid
+>   restructuring the working report layout.
+
 Three priority tiers. Do P0 before anything else — these are bugs where the product contradicts its own claims. P1 connects components that exist but aren't wired. P2 builds the new architecture from the product vision.
 
 Each ticket is scoped to be achievable in a single Claude Code session. Feed one ticket at a time into Claude Code along with the starter prompt in `claude-code-starter.md`.
