@@ -4,11 +4,10 @@ Local Model Scanner - Discover GGUF models on the filesystem.
 Scans common locations and user-specified directories for
 compatible model files (.gguf, .bin).
 """
-import os
 import logging
-from pathlib import Path
-from typing import List, Dict, Optional, Set
+import os
 import re
+from pathlib import Path
 
 from llm_manager.providers.base import ModelInfo, ProviderType
 
@@ -87,9 +86,9 @@ def _get_file_size_gb(path: Path) -> float:
 
 def scan_directory(
     directory: Path,
-    extensions: Set[str] = {".gguf", ".bin"},
+    extensions: set[str] = {".gguf", ".bin"},
     recursive: bool = True,
-) -> List[ModelInfo]:
+) -> list[ModelInfo]:
     """
     Scan a directory for model files.
     
@@ -146,9 +145,9 @@ def scan_directory(
 
 
 def scan_for_local_models(
-    additional_paths: Optional[List[Path]] = None,
+    additional_paths: list[Path] | None = None,
     include_default_paths: bool = True,
-) -> List[ModelInfo]:
+) -> list[ModelInfo]:
     """
     Scan for local LLM models in common locations.
     
@@ -203,7 +202,7 @@ def scan_for_local_models(
     return unique_models
 
 
-def check_ollama_models() -> List[ModelInfo]:
+def check_ollama_models() -> list[ModelInfo]:
     """
     Check for models available via Ollama if installed.
     
@@ -234,7 +233,7 @@ def check_ollama_models() -> List[ModelInfo]:
                         id=f"ollama:{name}",
                         name=f"Ollama: {name}",
                         provider_type=ProviderType.OLLAMA,
-                        path_or_endpoint=f"http://localhost:11434",
+                        path_or_endpoint="http://localhost:11434",
                         description=f"Ollama model: {name}",
                         size_gb=float(size.replace("GB", "")) if "GB" in size else None,
                         capabilities=["chat", "completion"],

@@ -3,7 +3,6 @@ import re
 
 from reports.presentation_builder import build_presentation
 
-
 _RESULT = {
     "analysis_type": "regression",
     "run_id": "abc123",

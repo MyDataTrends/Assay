@@ -3,31 +3,31 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any
 from uuid import uuid4
 
 import pandas as pd
 from sklearn.metrics import mean_absolute_error
 
-from preprocessing.metadata_parser import infer_column_meta, merge_user_labels
-from preprocessing.save_meta import save_column_roles, _hash_df
+from config import MAX_MAPE, MIN_R2, MIN_ROWS
 from Integration.semantic_merge import rank_and_merge
-from orchestration.analysis_selector import select_analyzer
-from preprocessing.llm_preprocessor import recommend_models_with_llm
-from preprocessing.llm_analyzer import ask_follow_up_question
-from preprocessing.llm_summarizer import generate_summary
-from output.output_formatter import format_output, format_analysis
-from config import MIN_R2, MAX_MAPE, MIN_ROWS, MODEL_SAVE_PATH
-from modeling.suitability_check import assess_modelability
 from modeling.baseline_runner import run_baseline
+from modeling.suitability_check import assess_modelability
+from orchestration.analysis_selector import select_analyzer
+from output.output_formatter import format_analysis, format_output
+from preprocessing.llm_analyzer import ask_follow_up_question
+from preprocessing.llm_preprocessor import recommend_models_with_llm
+from preprocessing.llm_summarizer import generate_summary
+from preprocessing.metadata_parser import infer_column_meta, merge_user_labels
+from preprocessing.save_meta import save_column_roles
 
 
 class AnalyzerSelector:
     """Select and run the best analyzer for the dataset."""
 
     def _run_pipeline(self, df: pd.DataFrame, meta, target_column, datalake_dfs):
-        from modeling.model_training import train_model
         from modeling.model_selector import evaluate_model
+        from modeling.model_training import train_model
         df_run, report = rank_and_merge(df, meta)
         if target_column not in df_run.columns:
             logging.warning("Target column %s not in dataset after merge", target_column)
@@ -43,10 +43,10 @@ class AnalyzerSelector:
         self,
         df: pd.DataFrame,
         target_column: str,
-        datalake_dfs: Optional[dict] = None,
-        user_labels: Optional[dict[str, str]] = None,
-        run_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        datalake_dfs: dict | None = None,
+        user_labels: dict[str, str] | None = None,
+        run_id: str | None = None,
+    ) -> dict[str, Any]:
         datalake_dfs = datalake_dfs or {}
 
         # ---------- Cheap suitability check before heavy modeling ----------
@@ -82,7 +82,7 @@ class AnalyzerSelector:
         if result is None:
             return {"error": "Target column missing after merge"}
         df_run, merge_report, model, predictions, eval_metrics = result
-        metrics_history: Dict[str, Any] = {"semantic_merge": eval_metrics}
+        metrics_history: dict[str, Any] = {"semantic_merge": eval_metrics}
         model_recommendations = {"semantic_merge": recommend_models_with_llm(df_run)}
         needs_role_review = False
         score_ok = eval_metrics["r2"] >= MIN_R2 and eval_metrics["mape"] <= MAX_MAPE

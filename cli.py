@@ -14,7 +14,6 @@ Usage:
 
 import argparse
 import sys
-import os
 from pathlib import Path
 
 # Ensure project root is in path
@@ -46,6 +45,7 @@ def cmd_ingest(args):
 def cmd_analyze(args):
     """Run analysis on a data file."""
     import pandas as pd
+
     from orchestration.orchestrate_workflow import run_workflow
     
     file_path = Path(args.file)
@@ -216,11 +216,11 @@ def cmd_info(args):
     # Configuration
     print("\nConfiguration:")
     from config import (
+        ENABLE_PROMETHEUS,
         LOCAL_DATA_DIR,
         LOG_DIR,
-        ENABLE_PROMETHEUS,
-        MAX_REQUESTS_FREE,
         MAX_GB_FREE,
+        MAX_REQUESTS_FREE,
     )
     print(f"  LOCAL_DATA_DIR: {LOCAL_DATA_DIR}")
     print(f"  LOG_DIR: {LOG_DIR}")

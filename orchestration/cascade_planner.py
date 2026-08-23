@@ -14,14 +14,14 @@ Usage:
     plan = planner.plan(query, context={"df": df})
     result = planner.execute(plan)
 """
-import logging
 import hashlib
 import json
+import logging
 import re
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Callable
 from enum import Enum
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -56,17 +56,17 @@ class PlanStep:
     step_id: str
     action: str
     tool: str
-    inputs: Dict[str, Any]
+    inputs: dict[str, Any]
     expected_output: str
-    fallback_tool: Optional[str] = None
-    depends_on: List[str] = field(default_factory=list)
+    fallback_tool: str | None = None
+    depends_on: list[str] = field(default_factory=list)
     status: PlanStatus = PlanStatus.PENDING
-    result: Optional[Any] = None
-    error: Optional[str] = None
+    result: Any | None = None
+    error: str | None = None
     execution_time_ms: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["status"] = self.status.value
         return d
@@ -78,12 +78,12 @@ class ExecutionPlan:
     plan_id: str
     intent: Intent
     query: str
-    steps: List[PlanStep]
+    steps: list[PlanStep]
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
     status: PlanStatus = PlanStatus.PENDING
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "plan_id": self.plan_id,
             "intent": self.intent.value,
@@ -101,7 +101,7 @@ class ExecutionResult:
     plan_id: str
     success: bool
     output: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     steps_completed: int = 0
     total_steps: int = 0
     execution_time_ms: int = 0
@@ -121,11 +121,11 @@ class RoutingDecision:
     intent: Intent
     confidence: float
     method: str
-    scores: Dict[str, float] = field(default_factory=dict)  # intent value -> regex score
-    matched_patterns: Dict[str, List[str]] = field(default_factory=dict)
-    persona: Optional[Any] = None  # PersonaContext carried through routing (ADR-001)
+    scores: dict[str, float] = field(default_factory=dict)  # intent value -> regex score
+    matched_patterns: dict[str, list[str]] = field(default_factory=dict)
+    persona: Any | None = None  # PersonaContext carried through routing (ADR-001)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "intent": self.intent.value,
             "confidence": self.confidence,
@@ -215,8 +215,8 @@ def classify_intent_detailed(
 
     best_intent = Intent.UNKNOWN
     best_score = 0.0
-    scores: Dict[str, float] = {}
-    matched_patterns: Dict[str, List[str]] = {}
+    scores: dict[str, float] = {}
+    matched_patterns: dict[str, list[str]] = {}
 
     for intent, patterns in INTENT_PATTERNS.items():
         matched = [p for p in patterns if re.search(p, query_lower, re.IGNORECASE)]
@@ -322,7 +322,7 @@ def classify_intent(query: str) -> tuple[Intent, float]:
 # Intent → Plan Templates (Deterministic)
 # =============================================================================
 
-def _build_describe_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_describe_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for data description."""
     return [
         PlanStep(
@@ -336,7 +336,7 @@ def _build_describe_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
     ]
 
 
-def _build_visualize_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_visualize_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for visualization."""
     # Extract chart type and columns from query
     chart_type = "bar"  # Default
@@ -368,7 +368,7 @@ def _build_visualize_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]
     ]
 
 
-def _build_filter_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_filter_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for filtering."""
     return [
         PlanStep(
@@ -386,7 +386,7 @@ def _build_filter_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
     ]
 
 
-def _build_aggregate_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_aggregate_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for aggregation."""
     return [
         PlanStep(
@@ -403,7 +403,7 @@ def _build_aggregate_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]
     ]
 
 
-def _build_transform_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_transform_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for transformation."""
     steps = []
     
@@ -435,7 +435,7 @@ def _build_transform_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]
     return steps
 
 
-def _build_modeling_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_modeling_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for complex Python modeling and analysis execution."""
     return [
         PlanStep(
@@ -451,7 +451,7 @@ def _build_modeling_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
     ]
 
 
-def _build_enrich_plan(query: str, context: Dict[str, Any]) -> List[PlanStep]:
+def _build_enrich_plan(query: str, context: dict[str, Any]) -> list[PlanStep]:
     """Build plan for fetching external data via API."""
     return [
         PlanStep(
@@ -496,12 +496,12 @@ class CascadePlanner:
     MAX_RETRIES = 3
     
     def __init__(self):
-        self._execution_history: List[ExecutionResult] = []
+        self._execution_history: list[ExecutionResult] = []
     
     def plan(
         self,
         query: str,
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
         persona=None,
     ) -> ExecutionPlan:
         """
@@ -587,7 +587,7 @@ class CascadePlanner:
     # tool ordering — prevents flapping on a handful of noisy observations.
     TOOL_SWAP_MARGIN = 0.15
 
-    def _apply_tool_weights(self, steps: List[PlanStep], intent: Intent) -> None:
+    def _apply_tool_weights(self, steps: list[PlanStep], intent: Intent) -> None:
         """Let learned tool weights choose between a step's primary and fallback tool."""
         try:
             from orchestration.plan_learner import get_learner
@@ -616,7 +616,7 @@ class CascadePlanner:
         except Exception as e:
             logger.debug(f"Tool weight application skipped: {e}")
 
-    def execute(self, plan: ExecutionPlan, context: Optional[Dict[str, Any]] = None) -> ExecutionResult:
+    def execute(self, plan: ExecutionPlan, context: dict[str, Any] | None = None) -> ExecutionResult:
         """
         Execute a plan with retry logic and feedback.
         
@@ -751,10 +751,10 @@ class CascadePlanner:
     
     def _resolve_inputs(
         self,
-        inputs: Dict[str, Any],
-        context: Dict[str, Any],
-        step_outputs: Dict[str, Any],
-    ) -> Dict[str, Any]:
+        inputs: dict[str, Any],
+        context: dict[str, Any],
+        step_outputs: dict[str, Any],
+    ) -> dict[str, Any]:
         """Resolve input placeholders."""
         resolved = {}
         
@@ -778,14 +778,14 @@ class CascadePlanner:
         return resolved
     
     def _llm_generate_plan(
-        self, query: str, context: Dict[str, Any], persona=None
-    ) -> List[PlanStep]:
+        self, query: str, context: dict[str, Any], persona=None
+    ) -> list[PlanStep]:
         """Use LLM to generate a plan for unknown intents."""
         try:
+            import json
+
             from llm_manager.llm_interface import get_llm_completion
             from orchestration.tool_registry import TOOL_REGISTRY
-            import json
-            import re
             
             # 1. Build context
             df = context.get("df")
@@ -880,7 +880,7 @@ JSON RESPONSE:"""
         logger.info("Falling back to default describe plan")
         return self._fallback_plan()
 
-    def _fallback_plan(self) -> List[PlanStep]:
+    def _fallback_plan(self) -> list[PlanStep]:
         """Return a safe fallback plan."""
         return [
             PlanStep(
@@ -896,11 +896,11 @@ JSON RESPONSE:"""
     def _llm_resolve_inputs(
         self,
         step: PlanStep,
-        inputs: Dict[str, Any],
-        context: Dict[str, Any],
-        intent: Optional[str] = None,
-        query: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        inputs: dict[str, Any],
+        context: dict[str, Any],
+        intent: str | None = None,
+        query: str | None = None,
+    ) -> dict[str, Any]:
         """
         Use learned patterns (and eventually LLM) to resolve placeholder inputs.
 
@@ -989,7 +989,7 @@ JSON RESPONSE:"""
 
         return resolved
 
-    def _infer_filter_from_query(self, query: str, df: Any) -> Dict[str, Any]:
+    def _infer_filter_from_query(self, query: str, df: Any) -> dict[str, Any]:
         """Infer filter column, operator, and value from query."""
         import re
         q = query.lower()
@@ -1048,7 +1048,7 @@ JSON RESPONSE:"""
         
         return {"column": target_col, "operator": operator, "value": value}
 
-    def _infer_transform_ops(self, query: str, df: Any) -> List[Dict[str, Any]]:
+    def _infer_transform_ops(self, query: str, df: Any) -> list[dict[str, Any]]:
         """Deterministically infer common transform operations from the query."""
         q = query.lower()
         columns = list(df.columns) if hasattr(df, "columns") else []
@@ -1062,22 +1062,23 @@ JSON RESPONSE:"""
 
         if re.search(r"\b(fill|impute|handle)\b", q) and re.search(r"\b(missing|null|na|nan)\b", q):
             strategy = "median" if "median" in q else "mode" if "mode" in q else "mean"
-            params: Dict[str, Any] = {"strategy": strategy}
+            params: dict[str, Any] = {"strategy": strategy}
             if mentioned:
                 params["columns"] = mentioned
             return [{"operation": "fill_missing", "params": params}]
 
         return []
 
-    def _generate_transform_ops(self, query: str, df: Any) -> List[Dict[str, Any]]:
+    def _generate_transform_ops(self, query: str, df: Any) -> list[dict[str, Any]]:
         """Generate transform operations list: deterministic first, LLM fallback."""
         ops = self._infer_transform_ops(query, df)
         if ops:
             return ops
 
         try:
-            from llm_manager.llm_interface import get_llm_completion
             import json
+
+            from llm_manager.llm_interface import get_llm_completion
 
             cols_info = list(df.columns) if hasattr(df, "columns") else "unknown"
 
@@ -1115,12 +1116,12 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
             logger.error(f"Failed to generate transform ops: {e}")
             return []
     
-    def _validate_semantic_inputs(self, tool_name: str, inputs: Dict[str, Any], context: Dict[str, Any]) -> List[str]:
+    def _validate_semantic_inputs(self, tool_name: str, inputs: dict[str, Any], context: dict[str, Any]) -> list[str]:
         """Validate inputs against context and auto-correct typos.
 
         Returns a list of corrections made, e.g. ["x: 'Salez' -> 'Sales'"].
         """
-        corrections: List[str] = []
+        corrections: list[str] = []
         df = inputs.get("df")
 
         # Check for DataFrame columns
@@ -1170,7 +1171,7 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
                         logger.warning(f"Column '{col_name}' not found for tool '{tool_name}' argument '{arg_name}'")
         return corrections
 
-    def _create_plan_from_pattern(self, pattern: Any, context: Dict[str, Any]) -> List[PlanStep]:
+    def _create_plan_from_pattern(self, pattern: Any, context: dict[str, Any]) -> list[PlanStep]:
         """Create steps from a learned pattern."""
         steps = []
         # Eagerly apply all learned inputs to all steps (tools ignore extra kwargs)
@@ -1195,8 +1196,8 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
         self, 
         plan: ExecutionPlan, 
         result: ExecutionResult, 
-        context: Optional[Dict[str, Any]] = None,
-        resolved_inputs_map: Optional[Dict[str, Dict[str, Any]]] = None
+        context: dict[str, Any] | None = None,
+        resolved_inputs_map: dict[str, dict[str, Any]] | None = None
     ):
         """Log execution for learning system (passive + active)."""
         context = context or {}
@@ -1204,7 +1205,7 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
         
         # 1. Passive logging to interaction logger
         try:
-            from llm_learning.interaction_logger import get_interaction_logger, InteractionType
+            from llm_learning.interaction_logger import InteractionType, get_interaction_logger
             
             il = get_interaction_logger()
             il.log(
@@ -1230,7 +1231,7 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
         except Exception as e:
             logger.debug(f"Could not apply active learning: {e}")
     
-    def get_history(self, limit: int = 10) -> List[ExecutionResult]:
+    def get_history(self, limit: int = 10) -> list[ExecutionResult]:
         """Get recent execution history."""
         return self._execution_history[-limit:]
 
@@ -1239,7 +1240,7 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
 # Global Access
 # =============================================================================
 
-_planner: Optional[CascadePlanner] = None
+_planner: CascadePlanner | None = None
 
 
 def get_planner() -> CascadePlanner:

@@ -1,8 +1,8 @@
+
 import pandas as pd
-from typing import List
 
 
-def categorize_dataset(df: pd.DataFrame) -> List[str]:
+def categorize_dataset(df: pd.DataFrame) -> list[str]:
     """Infer simple tags describing the dataset."""
     tags = set()
     if not isinstance(df, pd.DataFrame):

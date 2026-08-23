@@ -5,7 +5,6 @@ Runs llama-cpp-python in a separate process to isolate it from
 Streamlit's threading model and prevent C-level crashes.
 """
 import logging
-from typing import Optional, List, Dict
 
 from llm_manager.providers.base import LLMProvider, ModelInfo, ProviderType
 
@@ -48,7 +47,7 @@ class LocalProvider(LLMProvider):
                 logger.info(f"Model loaded successfully: {self.model_info.name}")
                 return True
             else:
-                logger.error(f"Failed to load model via subprocess")
+                logger.error("Failed to load model via subprocess")
                 return False
                 
         except Exception as e:
@@ -96,7 +95,7 @@ class LocalProvider(LLMProvider):
     
     def chat(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: int = 512,
         temperature: float = 0.7,
         **kwargs

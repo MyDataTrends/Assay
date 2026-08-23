@@ -22,10 +22,9 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
-from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -64,7 +63,7 @@ class TelemetryAgent(BaseAgent):
     # If overall error rate exceeds this, raise a REVIEW escalation
     ERROR_RATE_THRESHOLD = 0.30
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("telemetry")
         DIGEST_DIR.mkdir(parents=True, exist_ok=True)
@@ -175,7 +174,7 @@ class TelemetryAgent(BaseAgent):
 
     # ── Source 1: InteractionLogger ───────────────────────────────────
 
-    def _collect_interaction_metrics(self, days: int) -> Dict[str, Any]:
+    def _collect_interaction_metrics(self, days: int) -> dict[str, Any]:
         """
         Pull metrics from InteractionLogger (~/.assay/interactions.db).
 
@@ -309,7 +308,7 @@ class TelemetryAgent(BaseAgent):
 
     # ── Source 2: Agent OperationalMemory ─────────────────────────────
 
-    def _collect_agent_health(self, days: int) -> Dict[str, Dict[str, Any]]:
+    def _collect_agent_health(self, days: int) -> dict[str, dict[str, Any]]:
         """
         Read each known agent's OperationalMemory DB and build a health snapshot.
 
@@ -318,7 +317,7 @@ class TelemetryAgent(BaseAgent):
         """
         state_dir = Path(__file__).parent / "state"
         cutoff = (datetime.now() - timedelta(days=days)).isoformat()
-        health: Dict[str, Dict[str, Any]] = {}
+        health: dict[str, dict[str, Any]] = {}
 
         for agent_name in KNOWN_AGENTS:
             db_path = state_dir / f"{agent_name}.db"
@@ -377,7 +376,7 @@ class TelemetryAgent(BaseAgent):
 
     # ── Source 3: UsageTracker ────────────────────────────────────────
 
-    def _collect_upload_counts(self) -> Dict[str, Any]:
+    def _collect_upload_counts(self) -> dict[str, Any]:
         """
         Aggregate file-upload request counts from local_data/usage/*.json.
 
@@ -409,7 +408,7 @@ class TelemetryAgent(BaseAgent):
 
     # ── Trend computation ─────────────────────────────────────────────
 
-    def _compute_trends(self, days: int) -> Dict[str, Any]:
+    def _compute_trends(self, days: int) -> dict[str, Any]:
         """
         Compare current-period stats vs the immediately preceding same-length period.
 
@@ -425,7 +424,7 @@ class TelemetryAgent(BaseAgent):
             prev_start = (now - timedelta(days=days * 2)).isoformat()
             prev_end = cur_start
 
-            def _period(conn, start: str, end: str) -> Dict[str, float]:
+            def _period(conn, start: str, end: str) -> dict[str, float]:
                 r = conn.execute("""
                     SELECT
                         COUNT(*) AS total,
@@ -446,7 +445,7 @@ class TelemetryAgent(BaseAgent):
                 cur = _period(conn, cur_start, now.isoformat())
                 prev = _period(conn, prev_start, prev_end)
 
-            def _trend(key: str) -> Dict[str, Any]:
+            def _trend(key: str) -> dict[str, Any]:
                 c, p = cur[key], prev[key]
                 if p and p != 0:
                     delta = round((c - p) / abs(p) * 100, 1)
@@ -469,11 +468,11 @@ class TelemetryAgent(BaseAgent):
 
     def _build_report(
         self,
-        im: Dict,
-        agent_health: Dict,
-        uploads: Dict,
-        trends: Dict,
-        frustration: List,
+        im: dict,
+        agent_health: dict,
+        uploads: dict,
+        trends: dict,
+        frustration: list,
         days: int,
         date_str: str,
     ) -> str:
@@ -578,10 +577,10 @@ class TelemetryAgent(BaseAgent):
 
     def _build_kb_doc(
         self,
-        im: Dict,
-        agent_health: Dict,
-        uploads: Dict,
-        trends: Dict,
+        im: dict,
+        agent_health: dict,
+        uploads: dict,
+        trends: dict,
         days: int,
     ) -> str:
         """Compact KB doc consumed by the Productizer to inform sales kit targeting."""
@@ -634,7 +633,7 @@ class TelemetryAgent(BaseAgent):
         )
 
     def _metrics_snippet(
-        self, im: Dict, agent_health: Dict, uploads: Dict
+        self, im: dict, agent_health: dict, uploads: dict
     ) -> str:
         """One-paragraph plain-text summary for escalation detail fields."""
         s = im["summary"]

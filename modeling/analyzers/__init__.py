@@ -1,13 +1,13 @@
-from .regression import RegressionAnalyzer
+from .anomaly import AnomalyAnalyzer
 from .classification import ClassificationAnalyzer
 from .cluster import ClusterAnalyzer
-from .anomaly import AnomalyAnalyzer
 from .descriptive import DescriptiveAnalyzer
+from .regression import RegressionAnalyzer
 
 __all__ = [
-    "RegressionAnalyzer",
+    "AnomalyAnalyzer",
     "ClassificationAnalyzer",
     "ClusterAnalyzer",
-    "AnomalyAnalyzer",
     "DescriptiveAnalyzer",
+    "RegressionAnalyzer",
 ]

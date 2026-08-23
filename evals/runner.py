@@ -21,7 +21,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 from unittest.mock import patch
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -56,28 +56,28 @@ class QueryResult:
     intent_ok: bool = False
     intent_method: str = ""             # regex | llm | default (routing provenance)
     plan_source: str = ""               # learned | template | llm | llm_fallback
-    plan_tools: List[str] = field(default_factory=list)
+    plan_tools: list[str] = field(default_factory=list)
     plan_ok: bool = False
-    exec_ok: Optional[bool] = None      # None => execution skipped
-    checks_ok: Optional[bool] = None    # None => no checks defined
+    exec_ok: bool | None = None      # None => execution skipped
+    checks_ok: bool | None = None    # None => no checks defined
     passed: bool = False
     skipped: bool = False
     error: str = ""
     notes: str = ""
     duration_ms: int = 0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
 @dataclass
 class EvalReport:
     started_at: str
-    mode: Dict[str, bool]
-    results: List[QueryResult] = field(default_factory=list)
+    mode: dict[str, bool]
+    results: list[QueryResult] = field(default_factory=list)
 
     @property
-    def scored(self) -> List[QueryResult]:
+    def scored(self) -> list[QueryResult]:
         return [r for r in self.results if not r.skipped]
 
     @property
@@ -87,17 +87,17 @@ class EvalReport:
             return 0.0
         return 100.0 * sum(r.passed for r in scored) / len(scored)
 
-    def by_intent(self) -> Dict[str, Dict[str, int]]:
-        agg: Dict[str, Dict[str, int]] = {}
+    def by_intent(self) -> dict[str, dict[str, int]]:
+        agg: dict[str, dict[str, int]] = {}
         for r in self.scored:
             bucket = agg.setdefault(r.expected_intent, {"passed": 0, "total": 0})
             bucket["total"] += 1
             bucket["passed"] += int(r.passed)
         return agg
 
-    def by_provenance(self) -> Dict[str, Dict[str, int]]:
+    def by_provenance(self) -> dict[str, dict[str, int]]:
         """Pass counts keyed by 'intent_method/plan_source' provenance pair."""
-        agg: Dict[str, Dict[str, int]] = {}
+        agg: dict[str, dict[str, int]] = {}
         for r in self.scored:
             key = f"{r.intent_method or '?'}/{r.plan_source or '?'}"
             bucket = agg.setdefault(key, {"passed": 0, "total": 0})
@@ -105,7 +105,7 @@ class EvalReport:
             bucket["passed"] += int(r.passed)
         return agg
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "started_at": self.started_at,
             "mode": self.mode,
@@ -118,7 +118,7 @@ class EvalReport:
         }
 
 
-def _extract_df(output: Any) -> Optional[pd.DataFrame]:
+def _extract_df(output: Any) -> pd.DataFrame | None:
     if isinstance(output, pd.DataFrame):
         return output
     if isinstance(output, dict):
@@ -146,7 +146,7 @@ class EvalRunner:
         self.use_llm = use_llm
         self.learn = learn
         self.include_network = include_network
-        self._df_cache: Dict[str, pd.DataFrame] = {}
+        self._df_cache: dict[str, pd.DataFrame] = {}
 
     def _load_df(self, dataset: str) -> pd.DataFrame:
         if dataset not in self._df_cache:
@@ -172,7 +172,7 @@ class EvalRunner:
                 ))
             yield
 
-    def run(self, queries: Optional[List[GoldenQuery]] = None) -> EvalReport:
+    def run(self, queries: list[GoldenQuery] | None = None) -> EvalReport:
         from orchestration.cascade_planner import CascadePlanner
 
         queries = queries if queries is not None else GOLDEN_QUERIES

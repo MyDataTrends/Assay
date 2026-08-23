@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import html
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from utils.logging import get_logger
 
@@ -30,13 +30,13 @@ _AUDIENCE_FRAMING = {
 }
 
 
-def _extract_evidence(result: Dict[str, Any]) -> List[str]:
+def _extract_evidence(result: dict[str, Any]) -> list[str]:
     """Deterministic evidence points from the result dict, strongest first."""
-    evidence: List[str] = []
+    evidence: list[str] = []
 
     metrics = result.get("metrics") or {}
     # Nested metrics (WorkflowManager) or flat (fallback paths)
-    flat: Dict[str, Any] = {}
+    flat: dict[str, Any] = {}
     for key, val in metrics.items():
         if isinstance(val, dict):
             flat.update({k: v for k, v in val.items() if isinstance(v, (int, float))})
@@ -67,7 +67,7 @@ def _extract_evidence(result: Dict[str, Any]) -> List[str]:
     return evidence[:5]
 
 
-def _llm_narrative(claim: str, audience: str, evidence: List[str], persona=None) -> Optional[Dict[str, str]]:
+def _llm_narrative(claim: str, audience: str, evidence: list[str], persona=None) -> dict[str, str] | None:
     """Ask the LLM for a thesis + framing. Returns None when unavailable."""
     try:
         from llm_manager.llm_interface import get_llm_completion, is_llm_available
@@ -103,7 +103,7 @@ Use exactly the labels THESIS: and FRAMING:."""
     return None
 
 
-def _css_bar_chart(fi: Dict[str, float], top_n: int = 8) -> str:
+def _css_bar_chart(fi: dict[str, float], top_n: int = 8) -> str:
     """Pure HTML/CSS horizontal bar chart — self-contained by construction."""
     items = sorted(fi.items(), key=lambda kv: abs(kv[1]), reverse=True)[:top_n]
     if not items:
@@ -121,10 +121,10 @@ def _css_bar_chart(fi: Dict[str, float], top_n: int = 8) -> str:
 
 
 def build_presentation(
-    result: Dict[str, Any],
+    result: dict[str, Any],
     claim: str,
     audience: str = "collaborator",
-    confound_tags: Optional[List[Dict[str, Any]]] = None,
+    confound_tags: list[dict[str, Any]] | None = None,
     data_name: str = "",
     source_ref: str = "",
     persona=None,

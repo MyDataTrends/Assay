@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Dict, Any
+from typing import Any
 
 from agents.action_agent import execute_actions
 from preprocessing.save_meta import _hash_df
@@ -11,7 +11,7 @@ class AgentTrigger:
 
     def trigger(
         self,
-        result: Dict[str, Any],
+        result: dict[str, Any],
         predictions,
         best_score: float,
         file_name: str,

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
+
 # from sklearn.feature_extraction.text import TfidfVectorizer
 # from sklearn.metrics.pairwise import cosine_similarity
 
@@ -13,9 +14,9 @@ import numpy as np
 _ROLES_PATH = Path(__file__).resolve().parents[1] / "config" / "semantic_roles.yaml"
 
 
-@lru_cache()
+@lru_cache
 def _load_roles() -> list[str]:
-    with open(_ROLES_PATH, "r", encoding="utf-8") as f:
+    with open(_ROLES_PATH, encoding="utf-8") as f:
         data = json.loads(json.dumps(__import__('yaml').safe_load(f))) or {}
     return list(data.keys())
 

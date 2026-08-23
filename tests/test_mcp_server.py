@@ -2,13 +2,13 @@
 Unit tests for MCP Server core and tools.
 """
 
-import pytest
 import asyncio
-from unittest.mock import Mock, patch
-import pandas as pd
-import tempfile
 import os
+import tempfile
+from unittest.mock import Mock, patch
 
+import pandas as pd
+import pytest
 
 # ============================================================================
 # Config Tests
@@ -55,8 +55,9 @@ class TestMCPSession:
         assert len(session.datasets["test_ds"]) == 3
     
     def test_session_expiration(self):
-        from mcp_server.session import MCPSession
         from datetime import datetime, timedelta
+
+        from mcp_server.session import MCPSession
         
         session = MCPSession()
         session.last_accessed = datetime.utcnow() - timedelta(hours=3)
@@ -114,8 +115,8 @@ class TestConnectorTools:
 
     @pytest.mark.asyncio
     async def test_connect_file_csv(self):
-        from mcp_server.tools.connectors import ConnectFileTool
         from mcp_server.session import MCPSession
+        from mcp_server.tools.connectors import ConnectFileTool
         
         # Create temp CSV
         with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False) as f:
@@ -140,8 +141,8 @@ class TestConnectorTools:
 class TestSemanticTools:
     @pytest.mark.asyncio
     async def test_semantic_analyze_datasets(self):
-        from mcp_server.tools.semantic import SemanticAnalyzeDatasetsTool
         from mcp_server.session import MCPSession
+        from mcp_server.tools.semantic import SemanticAnalyzeDatasetsTool
         
         session = MCPSession()
         df1 = pd.DataFrame({"id": [1, 2], "name": ["a", "b"]})
@@ -157,8 +158,8 @@ class TestSemanticTools:
 
     @pytest.mark.asyncio
     async def test_semantic_merge(self):
-        from mcp_server.tools.semantic import SemanticMergeTool
         from mcp_server.session import MCPSession
+        from mcp_server.tools.semantic import SemanticMergeTool
         
         session = MCPSession()
         df1 = pd.DataFrame({"id": [1, 2, 3], "name": ["a", "b", "c"]})
@@ -213,8 +214,8 @@ class TestDecisionTools:
 class TestAnalysisTools:
     @pytest.mark.asyncio
     async def test_describe_dataset(self):
-        from mcp_server.tools.analysis import DescribeDatasetTool
         from mcp_server.session import MCPSession
+        from mcp_server.tools.analysis import DescribeDatasetTool
         
         session = MCPSession()
         df = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
@@ -229,9 +230,10 @@ class TestAnalysisTools:
 
     @pytest.mark.asyncio
     async def test_detect_anomalies(self):
-        from mcp_server.tools.analysis import DetectAnomaliesTool
-        from mcp_server.session import MCPSession
         import numpy as np
+
+        from mcp_server.session import MCPSession
+        from mcp_server.tools.analysis import DetectAnomaliesTool
         
         session = MCPSession()
         # Create data with outliers

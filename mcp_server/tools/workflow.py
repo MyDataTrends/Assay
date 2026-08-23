@@ -4,8 +4,9 @@ MCP Workflow Tools - Multi-step pipeline orchestration.
 
 import logging
 import uuid
-from typing import Any, Dict, List
-from . import BaseTool, ToolCategory, ToolParameter, register_category, success_response, error_response
+from typing import Any
+
+from . import BaseTool, ToolCategory, ToolParameter, error_response, register_category, success_response
 
 logger = logging.getLogger(__name__)
 workflow_category = ToolCategory()
@@ -18,14 +19,14 @@ class StartWorkflowTool(BaseTool):
     description = "Initialize a new analysis workflow."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("user_id", "string", "User identifier", examples=["user_123"]),
             ToolParameter("file_name", "string", "Dataset file name", examples=["sales_data.csv"]),
             ToolParameter("description", "string", "Workflow description", examples=["Quarterly sales report"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         workflow_id = f"wf_{uuid.uuid4().hex[:8]}"
         
         workflow = {
@@ -48,14 +49,14 @@ class WorkflowPreprocessTool(BaseTool):
     description = "Run preprocessing step on workflow data."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("workflow_id", "string", "Workflow ID", required=True, examples=["wf_abc123"]),
             ToolParameter("dataset_id", "string", "Dataset to preprocess", required=True, examples=["sales_2024"]),
             ToolParameter("config", "object", "Preprocessing config"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -94,13 +95,13 @@ class WorkflowEnrichTool(BaseTool):
     description = "Run enrichment step on workflow data."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("workflow_id", "string", "Workflow ID", required=True, examples=["wf_abc123"]),
             ToolParameter("dataset_id", "string", "Dataset to enrich", required=True, examples=["sales_2024"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -134,14 +135,14 @@ class WorkflowAnalyzeTool(BaseTool):
     description = "Run analysis step on workflow data."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("workflow_id", "string", "Workflow ID", required=True, examples=["wf_abc123"]),
             ToolParameter("dataset_id", "string", "Dataset to analyze", required=True, examples=["sales_2024"]),
             ToolParameter("intent", "object", "Analysis intent"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -174,10 +175,10 @@ class WorkflowGenerateOutputsTool(BaseTool):
     description = "Generate final workflow artifacts."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("workflow_id", "string", "Workflow ID", required=True, examples=["wf_abc123"])]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -199,10 +200,10 @@ class GetWorkflowStatusTool(BaseTool):
     description = "Check workflow progress."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("workflow_id", "string", "Workflow ID", required=True, examples=["wf_abc123"])]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -218,10 +219,10 @@ class ListWorkflowsTool(BaseTool):
     description = "List active and recent workflows."
     category = "workflow"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("user_id", "string", "Filter by user ID")]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         

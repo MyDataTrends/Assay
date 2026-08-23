@@ -9,13 +9,12 @@ are surfaced to the human for review.
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -42,7 +41,7 @@ class SentinelAgent(BaseAgent):
     name = "sentinel"
     trigger_type = TriggerType.EVENT
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("sentinel")
         self.min_confidence = (config.extra or {}).get("min_confidence_score", 7) if config else 7
@@ -125,7 +124,7 @@ class SentinelAgent(BaseAgent):
         )
         return result
 
-    def _run_tests(self) -> Dict[str, Any]:
+    def _run_tests(self) -> dict[str, Any]:
         """Run pytest and capture results."""
         try:
             # sys.executable, not bare "python": the latter resolves to
@@ -161,7 +160,7 @@ class SentinelAgent(BaseAgent):
             return {"passed": 0, "failed": 0, "errors": 1, "total": 0,
                     "returncode": -1, "all_passed": False, "output_tail": str(exc)}
 
-    def _parse_pytest_output(self, output: str) -> Tuple[int, int, int, int]:
+    def _parse_pytest_output(self, output: str) -> tuple[int, int, int, int]:
         """Extract pass/fail/error counts from pytest output."""
         import re
         passed = failed = errors = 0
@@ -180,7 +179,7 @@ class SentinelAgent(BaseAgent):
         total = passed + failed + errors
         return passed, failed, errors, total
 
-    def _run_linter(self, changed_files: List[str] = None) -> Dict[str, Any]:
+    def _run_linter(self, changed_files: list[str] = None) -> dict[str, Any]:
         """Run ruff linter and capture results.
 
         A linter that could not run reports available=False and is never
@@ -232,7 +231,7 @@ class SentinelAgent(BaseAgent):
             return {"issues": -1, "clean": False, "available": False,
                     "output_tail": str(exc)}
 
-    def _calculate_confidence(self, test_results: Dict, lint_results: Dict) -> int:
+    def _calculate_confidence(self, test_results: dict, lint_results: dict) -> int:
         """
         Calculate confidence score (1-10).
 
@@ -284,8 +283,8 @@ class SentinelAgent(BaseAgent):
 
         return min(score, 10)
 
-    def _generate_report(self, test_results: Dict, lint_results: Dict,
-                         score: int, pr_number: Optional[int] = None) -> str:
+    def _generate_report(self, test_results: dict, lint_results: dict,
+                         score: int, pr_number: int | None = None) -> str:
         """Generate a markdown QA report."""
         lines = [
             "## 🛡️ Sentinel QA Report",
@@ -337,7 +336,7 @@ class SentinelAgent(BaseAgent):
         except Exception as exc:
             logger.warning("Failed to post PR comment: %s", exc)
 
-    def _load_history(self) -> List[Dict]:
+    def _load_history(self) -> list[dict]:
         """Load QA history from JSON file."""
         if not QA_HISTORY_FILE.exists():
             return []
@@ -346,7 +345,7 @@ class SentinelAgent(BaseAgent):
         except Exception:
             return []
 
-    def _update_history(self, score: int, test_results: Dict, lint_results: Dict) -> None:
+    def _update_history(self, score: int, test_results: dict, lint_results: dict) -> None:
         """Append to QA history."""
         QA_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         history = self._load_history()

@@ -8,9 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from agents.memory.operational import OperationalMemory
 from agents.memory.knowledge import KnowledgeBase
-
+from agents.memory.operational import OperationalMemory
 
 # ── Operational Memory Tests ─────────────────────────────────────────
 

@@ -2,10 +2,9 @@
 Exploratory Data Analysis Tab with Plotly visualizations and AI-generated insights.
 """
 
-import streamlit as st
+
 import pandas as pd
-import numpy as np
-from typing import Any
+import streamlit as st
 
 try:
     import plotly.express as px
@@ -203,7 +202,11 @@ def render_exploratory_tab(df: pd.DataFrame, context: str = ""):
                 else:
                     # Use LLM-based suggestions
                     try:
-                        from llm_manager.llm_interface import suggest_visualizations, is_llm_available, get_active_model_name
+                        from llm_manager.llm_interface import (
+                            get_active_model_name,
+                            is_llm_available,
+                            suggest_visualizations,
+                        )
                         
                         if not is_llm_available():
                             st.session_state["chart_suggestions"] = {"error": "no_llm"}

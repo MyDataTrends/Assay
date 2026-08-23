@@ -20,15 +20,16 @@ Usage:
     # Restore a snapshot
     persistence.restore_snapshot(snapshot_id)
 """
-import json
-import hashlib
 import base64
-import sqlite3
+import hashlib
+import json
 import logging
+import sqlite3
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, Dict, Any, List
-from dataclasses import dataclass, field, asdict
+from typing import Any
+
 import streamlit as st
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,6 @@ try:
     DIAGNOSTICS_AVAILABLE = True
 except ImportError:
     DIAGNOSTICS_AVAILABLE = False
-    from contextlib import nullcontext as capture_error
 
 
 @dataclass
@@ -55,18 +55,18 @@ class StructuredSummary:
     """
     intent_label: str  # e.g., "create_visualization", "data_cleaning", "model_training"
     intent_description: str  # Brief human-readable description
-    tool_sequence: List[str]  # e.g., ["load_csv", "filter_data", "create_chart"]
+    tool_sequence: list[str]  # e.g., ["load_csv", "filter_data", "create_chart"]
     outcome: str  # "success", "partial_success", "failure"
     outcome_details: str  # What happened
-    learned_deltas: Dict[str, Any] = field(default_factory=dict)  # Knowledge changes
-    dataset_context: Optional[str] = None  # Dataset used
+    learned_deltas: dict[str, Any] = field(default_factory=dict)  # Knowledge changes
+    dataset_context: str | None = None  # Dataset used
     timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
     
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "StructuredSummary":
+    def from_dict(cls, d: dict[str, Any]) -> "StructuredSummary":
         return cls(**d)
     
     def to_json(self) -> str:
@@ -84,20 +84,20 @@ class SessionSnapshot:
     created_at: str
     
     # Captured state
-    chat_history: List[Dict[str, Any]]
-    action_log: List[Dict[str, Any]]
-    discoveries: List[Dict[str, Any]]
-    preferences: Dict[str, Any]
+    chat_history: list[dict[str, Any]]
+    action_log: list[dict[str, Any]]
+    discoveries: list[dict[str, Any]]
+    preferences: dict[str, Any]
     
     # Metadata
-    dataset_names: List[str]  # We don't store actual data, just names
+    dataset_names: list[str]  # We don't store actual data, just names
     interaction_count: int
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
     
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "SessionSnapshot":
+    def from_dict(cls, d: dict[str, Any]) -> "SessionSnapshot":
         return cls(**d)
 
 
@@ -114,7 +114,7 @@ class SessionPersistence:
     
     DB_PATH = Path("local_data/session_persistence.db")
     
-    def __init__(self, encryption_key: Optional[str] = None):
+    def __init__(self, encryption_key: str | None = None):
         """
         Initialize persistence manager.
         
@@ -193,7 +193,7 @@ class SessionPersistence:
         
         # Capture current state from session_context
         try:
-            from ui.session_context import get_context, KEYS
+            from ui.session_context import get_context
             ctx = get_context()
             
             snapshot = SessionSnapshot(
@@ -235,7 +235,7 @@ class SessionPersistence:
                 get_diagnostics().log_error("Saving snapshot", e, context={"name": name})
             raise
     
-    def list_snapshots(self) -> List[Dict[str, Any]]:
+    def list_snapshots(self) -> list[dict[str, Any]]:
         """List all available snapshots."""
         with sqlite3.connect(self.DB_PATH) as conn:
             conn.row_factory = sqlite3.Row
@@ -283,7 +283,7 @@ class SessionPersistence:
                 snapshot = SessionSnapshot.from_dict(snapshot_data)
                 
                 # Restore to session context
-                from ui.session_context import get_context, KEYS
+                from ui.session_context import KEYS, get_context
                 ctx = get_context()
                 
                 st.session_state[KEYS["chat_history"]] = snapshot.chat_history
@@ -314,7 +314,7 @@ class SessionPersistence:
     def save_structured_summary(
         self,
         summary: StructuredSummary,
-        session_id: Optional[str] = None,
+        session_id: str | None = None,
         weight: float = 1.0,
     ) -> int:
         """
@@ -352,11 +352,11 @@ class SessionPersistence:
     
     def get_weighted_memory(
         self,
-        intent_filter: Optional[str] = None,
+        intent_filter: str | None = None,
         limit: int = 20,
         recency_weight: float = 0.7,
         success_weight: float = 0.3,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Retrieve summaries with weighted scoring for RAG context.
         
@@ -425,7 +425,7 @@ class SessionPersistence:
             results.sort(key=lambda x: x["computed_score"], reverse=True)
             return results[:limit]
     
-    def search_by_intent(self, intent: str, limit: int = 10) -> List[Dict[str, Any]]:
+    def search_by_intent(self, intent: str, limit: int = 10) -> list[dict[str, Any]]:
         """Search summaries by intent label."""
         return self.get_weighted_memory(intent_filter=intent, limit=limit)
     
@@ -467,7 +467,7 @@ class SessionPersistence:
     # Stats and Cleanup
     # =========================================================================
     
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """Get persistence statistics."""
         with sqlite3.connect(self.DB_PATH) as conn:
             snapshots = conn.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0]
@@ -492,10 +492,10 @@ class SessionPersistence:
 # Global Access
 # =============================================================================
 
-_persistence: Optional[SessionPersistence] = None
+_persistence: SessionPersistence | None = None
 
 
-def get_persistence(encryption_key: Optional[str] = None) -> SessionPersistence:
+def get_persistence(encryption_key: str | None = None) -> SessionPersistence:
     """Get the global session persistence instance."""
     global _persistence
     if _persistence is None:

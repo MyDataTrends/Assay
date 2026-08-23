@@ -9,9 +9,9 @@ Usage:
     # In sidebar:
     render_dev_toggle()
 """
-import streamlit as st
 import logging
-from typing import Optional
+
+import streamlit as st
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ def render_dev_settings_panel():
     st.subheader("🛠️ Developer Settings")
     
     # Initialize from environment
-    from config.feature_flags import DEV_MODE, LOUD_FAILURES, VERBOSE_LOGGING, TRACE_EXECUTIONS
+    from config.feature_flags import DEV_MODE, LOUD_FAILURES, TRACE_EXECUTIONS, VERBOSE_LOGGING
     
     col1, col2 = st.columns(2)
     

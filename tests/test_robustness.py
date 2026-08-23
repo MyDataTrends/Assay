@@ -1,14 +1,16 @@
-import unittest
-from unittest.mock import MagicMock, patch, ANY
-import pandas as pd
-import sys
 import os
+import sys
+import unittest
 from datetime import datetime
+from unittest.mock import ANY, MagicMock, patch
+
+import pandas as pd
 
 # Ensure project root is in path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from orchestration.cascade_planner import CascadePlanner, PlanStep, ExecutionPlan, Intent, PlanStatus
+from orchestration.cascade_planner import CascadePlanner, ExecutionPlan, Intent, PlanStatus, PlanStep
+
 
 class TestRobustness(unittest.TestCase):
     def setUp(self):

@@ -21,13 +21,13 @@ Usage:
     # Get LLM context string
     prompt = ctx.build_llm_context() + "\n\nUser: " + user_input
 """
-import streamlit as st
-import pandas as pd
-from typing import Dict, List, Any, Optional
-from datetime import datetime
-from dataclasses import dataclass, field
-import json
 import logging
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+import pandas as pd
+import streamlit as st
 
 logger = logging.getLogger(__name__)
 
@@ -55,9 +55,9 @@ class ChatMessage:
     role: str  # "user", "assistant", "system"
     content: str
     timestamp: str = field(default_factory=lambda: datetime.now().isoformat())
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "role": self.role,
             "content": self.content,
@@ -66,7 +66,7 @@ class ChatMessage:
         }
     
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "ChatMessage":
+    def from_dict(cls, d: dict[str, Any]) -> "ChatMessage":
         return cls(
             role=d.get("role", "user"),
             content=d.get("content", ""),
@@ -84,7 +84,7 @@ class ActionLogEntry:
     tab: str = ""  # Which tab the action occurred in
     result_summary: str = ""  # Brief summary of result
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "action_type": self.action_type,
             "description": self.description,
@@ -138,7 +138,7 @@ class SessionContext:
     # =========================================================================
     
     @property
-    def chat_history(self) -> List[Dict[str, Any]]:
+    def chat_history(self) -> list[dict[str, Any]]:
         """Get the shared chat history (as list of dicts for compatibility)."""
         # Ensure initialized before access
         if KEYS["chat_history"] not in st.session_state:
@@ -149,7 +149,7 @@ class SessionContext:
         self, 
         role: str, 
         content: str, 
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: dict[str, Any] | None = None
     ) -> None:
         """Add a message to chat history."""
         msg = ChatMessage(
@@ -159,7 +159,7 @@ class SessionContext:
         )
         st.session_state[KEYS["chat_history"]].append(msg.to_dict())
     
-    def get_recent_messages(self, n: int = 10) -> List[Dict[str, Any]]:
+    def get_recent_messages(self, n: int = 10) -> list[dict[str, Any]]:
         """Get the N most recent messages."""
         return self.chat_history[-n:]
     
@@ -172,12 +172,12 @@ class SessionContext:
     # =========================================================================
     
     @property
-    def datasets(self) -> Dict[str, pd.DataFrame]:
+    def datasets(self) -> dict[str, pd.DataFrame]:
         """Get all loaded datasets."""
         return st.session_state[KEYS["datasets"]]
     
     @property
-    def primary_dataset_id(self) -> Optional[str]:
+    def primary_dataset_id(self) -> str | None:
         """Get the ID of the primary (active) dataset."""
         return st.session_state[KEYS["primary_dataset"]]
     
@@ -187,7 +187,7 @@ class SessionContext:
         st.session_state[KEYS["primary_dataset"]] = value
     
     @property
-    def primary_dataset(self) -> Optional[pd.DataFrame]:
+    def primary_dataset(self) -> pd.DataFrame | None:
         """Get the primary dataset DataFrame."""
         ds_id = self.primary_dataset_id
         if ds_id and ds_id in self.datasets:
@@ -225,7 +225,7 @@ class SessionContext:
     # =========================================================================
     
     @property
-    def action_log(self) -> List[Dict[str, Any]]:
+    def action_log(self) -> list[dict[str, Any]]:
         """Get the action log."""
         return st.session_state[KEYS["action_log"]]
     
@@ -254,21 +254,21 @@ class SessionContext:
     # =========================================================================
     
     @property
-    def discoveries(self) -> List[Any]:
+    def discoveries(self) -> list[Any]:
         """Get discovered APIs."""
         return st.session_state[KEYS["discoveries"]]
     
     @discoveries.setter
-    def discoveries(self, value: List[Any]) -> None:
+    def discoveries(self, value: list[Any]) -> None:
         st.session_state[KEYS["discoveries"]] = value
     
     @property
-    def pending_fetch(self) -> Optional[Dict[str, Any]]:
+    def pending_fetch(self) -> dict[str, Any] | None:
         """Get pending API fetch."""
         return st.session_state[KEYS["pending_fetch"]]
     
     @pending_fetch.setter
-    def pending_fetch(self, value: Optional[Dict[str, Any]]) -> None:
+    def pending_fetch(self, value: dict[str, Any] | None) -> None:
         st.session_state[KEYS["pending_fetch"]] = value
     
     # =========================================================================
@@ -276,7 +276,7 @@ class SessionContext:
     # =========================================================================
     
     @property
-    def preferences(self) -> Dict[str, Any]:
+    def preferences(self) -> dict[str, Any]:
         """Get user preferences."""
         return st.session_state[KEYS["user_preferences"]]
     
@@ -421,7 +421,7 @@ class SessionContext:
         except Exception as e:
             logger.debug(f"Could not clear caches: {e}")
     
-    def get_memory_stats(self) -> Dict[str, Any]:
+    def get_memory_stats(self) -> dict[str, Any]:
         """Get memory usage statistics for this session."""
         stats = {
             "chat_messages": len(self.chat_history),
@@ -454,7 +454,7 @@ class SessionContext:
 # Global Access
 # =============================================================================
 
-_context: Optional[SessionContext] = None
+_context: SessionContext | None = None
 
 
 def get_context() -> SessionContext:
@@ -506,7 +506,7 @@ def add_assistant_message(content: str) -> None:
     get_context().add_message("assistant", content)
 
 
-def get_chat_for_display() -> List[Dict[str, str]]:
+def get_chat_for_display() -> list[dict[str, str]]:
     """Get chat history formatted for st.chat_message display."""
     return [
         {"role": msg["role"], "content": msg["content"]}

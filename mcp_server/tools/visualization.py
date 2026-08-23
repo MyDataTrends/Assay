@@ -2,12 +2,12 @@
 MCP Visualization Tools - Chart generation and recommendations.
 """
 
+import base64
 import logging
 import uuid
-import base64
-from io import BytesIO
-from typing import Any, Dict, List
-from . import BaseTool, ToolCategory, ToolParameter, register_category, success_response, error_response
+from typing import Any
+
+from . import BaseTool, ToolCategory, ToolParameter, error_response, register_category, success_response
 
 logger = logging.getLogger(__name__)
 viz_category = ToolCategory()
@@ -36,8 +36,8 @@ def _export_fig(fig, export_format: str, chart_id: str, extra: dict = None):
             err = str(e)
             if "kaleido" in err.lower() or "orca" in err.lower():
                 return error_response(
-                    f"Image export requires kaleido: pip install kaleido.  "
-                    f"Falling back to plotly_json."
+                    "Image export requires kaleido: pip install kaleido.  "
+                    "Falling back to plotly_json."
                 )
             return error_response(f"Image export failed: {e}")
     else:
@@ -51,13 +51,13 @@ class SuggestVisualizationsTool(BaseTool):
     description = "Get AI-recommended visualizations for a dataset based on its structure."
     category = "visualization"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp", "sales_2024"]),
             ToolParameter("question", "string", "Optional question context", examples=["what drives revenue?"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -88,7 +88,7 @@ class SuggestVisualizationsTool(BaseTool):
         # Only query the LLM if Smart Charts failed or returned low confidence
         if not suggestions or suggestions[0].get("confidence", 0) < 0.6:
             try:
-                from llm_manager.llm_interface import suggest_visualizations, is_llm_available
+                from llm_manager.llm_interface import is_llm_available, suggest_visualizations
                 if is_llm_available():
                     llm_suggestions = suggest_visualizations(df)
                     if llm_suggestions:
@@ -107,7 +107,7 @@ class CreateChartTool(BaseTool):
     description = "Generate a specific chart type from dataset."
     category = "visualization"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp", "sales_2024"]),
             ToolParameter("chart_type", "string", "Chart type", required=True,
@@ -121,7 +121,7 @@ class CreateChartTool(BaseTool):
                          default="plotly_json"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -177,13 +177,13 @@ class CreateCorrelationHeatmapTool(BaseTool):
     description = "Generate correlation matrix heatmap for numeric columns."
     category = "visualization"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["sales_2024"]),
             ToolParameter("columns", "array", "Columns to include", items={"type": "string"}, examples=[["price", "quantity", "revenue"]]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -229,13 +229,13 @@ class CreateDistributionPlotTool(BaseTool):
     description = "Generate histogram/distribution plot for a column."
     category = "visualization"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp"]),
             ToolParameter("column", "string", "Column to plot", required=True, examples=["value", "price"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -274,7 +274,7 @@ class CreateTimeSeriesPlotTool(BaseTool):
     description = "Generate time series line plot."
     category = "visualization"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp"]),
             ToolParameter("time_col", "string", "Time/date column name", required=True, examples=["date", "observation_date", "timestamp"]),
@@ -284,7 +284,7 @@ class CreateTimeSeriesPlotTool(BaseTool):
                          default="plotly_json"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -312,13 +312,13 @@ class ExportChartTool(BaseTool):
     description = "Export a generated chart to various formats."
     category = "visualization"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("chart_id", "string", "Chart ID", required=True),
             ToolParameter("format", "string", "Export format", enum=["png", "html", "json"], default="json"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         

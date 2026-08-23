@@ -16,12 +16,12 @@ Usage:
     model = safe_load("model.pkl")
 """
 import hashlib
+import json
 import logging
 import pickle
-import json
-from pathlib import Path
-from typing import Any, Optional, Union
 from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,7 @@ CHECKSUM_SUFFIX = ".sha256"
 # Path Validation
 # =============================================================================
 
-def validate_pickle_path(path: Union[str, Path], base_dir: Optional[Path] = None) -> Path:
+def validate_pickle_path(path: str | Path, base_dir: Path | None = None) -> Path:
     """
     Validate that a pickle path is safe.
     
@@ -131,7 +131,7 @@ def compute_file_checksum(path: Path) -> str:
     return sha.hexdigest()
 
 
-def save_checksum(path: Path, checksum: str, metadata: Optional[dict] = None) -> None:
+def save_checksum(path: Path, checksum: str, metadata: dict | None = None) -> None:
     """Save checksum to companion file."""
     checksum_path = path.with_suffix(path.suffix + CHECKSUM_SUFFIX)
     
@@ -151,7 +151,7 @@ def save_checksum(path: Path, checksum: str, metadata: Optional[dict] = None) ->
     logger.debug(f"Saved checksum for {path}")
 
 
-def load_checksum(path: Path) -> Optional[str]:
+def load_checksum(path: Path) -> str | None:
     """Load checksum from companion file."""
     checksum_path = path.with_suffix(path.suffix + CHECKSUM_SUFFIX)
     
@@ -159,7 +159,7 @@ def load_checksum(path: Path) -> Optional[str]:
         return None
     
     try:
-        with open(checksum_path, "r") as f:
+        with open(checksum_path) as f:
             data = json.load(f)
         return data.get("checksum")
     except Exception as e:
@@ -201,10 +201,10 @@ def verify_checksum(path: Path) -> bool:
 
 def safe_dump(
     obj: Any,
-    path: Union[str, Path],
-    base_dir: Optional[Path] = None,
+    path: str | Path,
+    base_dir: Path | None = None,
     add_checksum: bool = True,
-    metadata: Optional[dict] = None,
+    metadata: dict | None = None,
 ) -> Path:
     """
     Safely dump an object to a pickle file with checksum.
@@ -255,8 +255,8 @@ def safe_dump(
 
 
 def safe_load(
-    path: Union[str, Path],
-    base_dir: Optional[Path] = None,
+    path: str | Path,
+    base_dir: Path | None = None,
     verify: bool = True,
     allow_missing_checksum: bool = True,
 ) -> Any:
@@ -313,7 +313,7 @@ def safe_load(
 # Migration Helper
 # =============================================================================
 
-def add_checksum_to_existing(path: Union[str, Path]) -> bool:
+def add_checksum_to_existing(path: str | Path) -> bool:
     """
     Add checksum to an existing pickle file.
     

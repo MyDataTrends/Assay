@@ -1,6 +1,7 @@
+
 import nbformat
-import json
-from nbformat.v4 import new_notebook, new_code_cell, new_markdown_cell
+from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
+
 
 def generate_notebook_bytes(chat_history: list, title: str = "Analysis Session") -> bytes:
     """
@@ -24,7 +25,7 @@ def generate_notebook_bytes(chat_history: list, title: str = "Analysis Session")
                 nb.cells.append(new_markdown_cell(f"**Assistant**: {content}"))
             
             # If there's generated code, add it as an executable code cell
-            if "code" in metadata and metadata["code"]:
+            if metadata.get("code"):
                 code = metadata["code"]
                 # Strip markdown code block formatting if present
                 if code.startswith("```python"):

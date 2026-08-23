@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import logging
 from typing import Any
-from typing_extensions import override
 
 import pandas as pd
+from typing_extensions import override
 
-from ..model_selector import run_regression
-from ..interfaces import Analyzer
 from utils.logging import log_metrics
+
+from ..interfaces import Analyzer
+from ..model_selector import run_regression
 
 _TARGET_HINTS = {"target", "y", "label", "sales"}
 

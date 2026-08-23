@@ -2,14 +2,15 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+
+import pandas as pd
 from typing_extensions import override
 
 from utils.logging import log_metrics
 
-import pandas as pd
-
 from .anomaly import detect_anomalies
 from .interfaces import Analyzer
+
 
 class AnomalyAnalyzer(Analyzer):
     """Analyzer focusing solely on anomaly detection."""
@@ -43,4 +44,5 @@ class AnomalyAnalyzer(Analyzer):
 
 # Ensure external imports get the canonical class from analyzers package
 from .analyzers.anomaly import AnomalyAnalyzer as _AnomalyImpl
+
 AnomalyAnalyzer = _AnomalyImpl

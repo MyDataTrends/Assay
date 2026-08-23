@@ -4,10 +4,10 @@ Result Card Component.
 Every significant output is wrapped in a structured header that makes provenance
 explicit: what dataset, what model, what features, how confident, key insight.
 """
-import streamlit as st
-from typing import Optional, List
-from ui.components.code_inspector import render_code_inspector
 
+import streamlit as st
+
+from ui.components.code_inspector import render_code_inspector
 
 _CONFIDENCE_COLOR = {
     "high": "green",
@@ -18,15 +18,15 @@ _CONFIDENCE_COLOR = {
 
 def render_result_card(
     title: str,
-    dataset: Optional[str] = None,
-    model: Optional[str] = None,
-    features: Optional[List[str]] = None,
-    confidence: Optional[str] = None,      # "high" | "medium" | "low"
-    confidence_note: Optional[str] = None,  # e.g. "limited historical seasonality"
-    insight: Optional[str] = None,
-    code: Optional[str] = None,
-    sql: Optional[str] = None,
-    model_details: Optional[dict] = None,
+    dataset: str | None = None,
+    model: str | None = None,
+    features: list[str] | None = None,
+    confidence: str | None = None,      # "high" | "medium" | "low"
+    confidence_note: str | None = None,  # e.g. "limited historical seasonality"
+    insight: str | None = None,
+    code: str | None = None,
+    sql: str | None = None,
+    model_details: dict | None = None,
 ):
     """
     Render a structured result header above any output.

@@ -4,11 +4,12 @@ MCP Tool Registry and Base Classes.
 Provides infrastructure for registering and managing MCP tools.
 """
 
-from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Type, Union
-from abc import ABC, abstractmethod
-import logging
 import functools
+import logging
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Type, Union
 
 logger = logging.getLogger(__name__)
 
@@ -21,16 +22,16 @@ class ToolParameter:
     description: str
     required: bool = False
     default: Any = None
-    enum: Optional[List[Any]] = None
-    items: Optional[Dict[str, Any]] = None  # For array types
-    properties: Optional[Dict[str, Any]] = None  # For object types
-    examples: Optional[List[Any]] = None  # Example values for this parameter
+    enum: list[Any] | None = None
+    items: dict[str, Any] | None = None  # For array types
+    properties: dict[str, Any] | None = None  # For object types
+    examples: list[Any] | None = None  # Example values for this parameter
 
 
 def build_input_schema(
-    parameters: List[ToolParameter],
+    parameters: list[ToolParameter],
     additional_properties: bool = False
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Build JSON Schema from parameter list."""
     properties = {}
     required = []
@@ -81,22 +82,22 @@ class BaseTool(ABC):
     requires_session: bool = True
     
     def __init__(self):
-        self._parameters: List[ToolParameter] = []
+        self._parameters: list[ToolParameter] = []
     
     @property
-    def input_schema(self) -> Dict[str, Any]:
+    def input_schema(self) -> dict[str, Any]:
         """Get the input schema for this tool."""
         return build_input_schema(self.get_parameters())
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         """Override to define tool parameters."""
         return self._parameters
     
     @abstractmethod
     async def execute(
         self,
-        arguments: Dict[str, Any],
-        session: Optional[Any] = None
+        arguments: dict[str, Any],
+        session: Any | None = None
     ) -> Any:
         """
         Execute the tool with given arguments.
@@ -108,12 +109,11 @@ class BaseTool(ABC):
         Returns:
             Tool result (will be JSON serialized)
         """
-        pass
     
     async def __call__(
         self,
-        arguments: Dict[str, Any],
-        session: Optional[Any] = None
+        arguments: dict[str, Any],
+        session: Any | None = None
     ) -> Any:
         """Allow tools to be called directly, with parameter validation."""
         # Validate required params before execution
@@ -154,14 +154,14 @@ class ToolCategory:
     description: str = "General tools"
     
     def __init__(self):
-        self._tools: List[BaseTool] = []
+        self._tools: list[BaseTool] = []
     
     def register(self, tool: BaseTool) -> BaseTool:
         """Register a tool with this category."""
         self._tools.append(tool)
         return tool
     
-    def get_tools(self) -> List[BaseTool]:
+    def get_tools(self) -> list[BaseTool]:
         """Get all tools in this category."""
         return self._tools
     
@@ -175,7 +175,7 @@ class ToolCategory:
 def tool(
     name: str,
     description: str,
-    parameters: List[ToolParameter],
+    parameters: list[ToolParameter],
     category: str = "general",
     requires_session: bool = True
 ):
@@ -222,7 +222,7 @@ def tool(
 # =============================================================================
 
 # Global registry of tool categories
-_tool_categories: Dict[str, ToolCategory] = {}
+_tool_categories: dict[str, ToolCategory] = {}
 
 
 def register_category(category: ToolCategory) -> ToolCategory:
@@ -231,12 +231,12 @@ def register_category(category: ToolCategory) -> ToolCategory:
     return category
 
 
-def get_category(name: str) -> Optional[ToolCategory]:
+def get_category(name: str) -> ToolCategory | None:
     """Get a registered category by name."""
     return _tool_categories.get(name)
 
 
-def list_categories() -> List[str]:
+def list_categories() -> list[str]:
     """List all registered category names."""
     return list(_tool_categories.keys())
 
@@ -250,17 +250,17 @@ def register_all_tools(server: "MCPServer") -> int:
     # Import all tool modules to trigger registration
     try:
         from . import (
-            connectors,
-            semantic,
-            decision,
-            visualization,
             analysis,
-            workflow,
-            llm,
-            feedback,
             api_discovery,  # New: API discovery and credential management
+            connectors,
+            decision,
+            feedback,
+            llm,
+            semantic,
+            visualization,
+            workflow,
         )
-        
+
         # Manually register api_discovery tools (they use a different pattern)
         from .api_discovery import get_api_discovery_tools
         for tool in get_api_discovery_tools():
@@ -282,7 +282,7 @@ def register_all_tools(server: "MCPServer") -> int:
 # Common Response Helpers
 # =============================================================================
 
-def success_response(data: Any, message: Optional[str] = None) -> Dict[str, Any]:
+def success_response(data: Any, message: str | None = None) -> dict[str, Any]:
     """Create a successful tool response."""
     result = {"success": True, "data": data}
     if message:
@@ -290,7 +290,7 @@ def success_response(data: Any, message: Optional[str] = None) -> Dict[str, Any]
     return result
 
 
-def error_response(error: str, code: Optional[str] = None) -> Dict[str, Any]:
+def error_response(error: str, code: str | None = None) -> dict[str, Any]:
     """Create an error tool response."""
     result = {"success": False, "error": error}
     if code:
@@ -299,11 +299,11 @@ def error_response(error: str, code: Optional[str] = None) -> Dict[str, Any]:
 
 
 def paginated_response(
-    items: List[Any],
+    items: list[Any],
     total: int,
     offset: int = 0,
     limit: int = 100
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Create a paginated response."""
     return {
         "items": items,

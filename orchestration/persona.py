@@ -15,8 +15,9 @@ Postures (see ARCHITECTURE.md):
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field, asdict
-from typing import Any, Dict, Iterable, Optional
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
+from typing import Any
 
 POSTURES = ("validator", "explorer", "monitor", "benchmarker", "storyteller")
 
@@ -26,23 +27,23 @@ class PersonaContext:
     """Structured user context injected into routing and generation."""
 
     posture: str = "explorer"          # one of POSTURES
-    domain: Optional[str] = None       # e.g. "macroeconomics", "real estate"
-    industry: Optional[str] = None     # user-stated industry
-    audience: Optional[str] = None     # "self" | "collaborator" | "decision_maker"
+    domain: str | None = None       # e.g. "macroeconomics", "real estate"
+    industry: str | None = None     # user-stated industry
+    audience: str | None = None     # "self" | "collaborator" | "decision_maker"
     confidence: float = 0.0            # 0.0-1.0 confidence in the inference
     source: str = "default"            # "declared" | "inferred" | "default"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "PersonaContext":
+    def from_dict(cls, data: dict[str, Any]) -> PersonaContext:
         return cls(**{k: v for k, v in data.items() if k in cls.__dataclass_fields__})
 
 
 # Trigger phrases per posture, matched against recent chat turns. Ordered dict
 # semantics matter only for tie-breaking (first match wins on equal scores).
-_POSTURE_SIGNALS: Dict[str, list] = {
+_POSTURE_SIGNALS: dict[str, list] = {
     "validator": [
         r"\b(stress.?test|validate|verify|confirm|prove|disprove|is it true|am i right)\b",
         r"\b(my (thesis|hypothesis|belief|hunch|claim))\b",
@@ -85,7 +86,7 @@ def infer_persona(turns: Iterable[str]) -> PersonaContext:
     if not text.strip():
         return PersonaContext()
 
-    scores = {p: 0 for p in POSTURES}
+    scores = dict.fromkeys(POSTURES, 0)
     for posture, patterns in _POSTURE_SIGNALS.items():
         for pattern in patterns:
             if re.search(pattern, text):
@@ -111,7 +112,7 @@ def infer_persona(turns: Iterable[str]) -> PersonaContext:
     )
 
 
-def persona_prompt_fragment(persona: Optional[PersonaContext]) -> str:
+def persona_prompt_fragment(persona: PersonaContext | None) -> str:
     """Render a persona as a system-prompt fragment. Empty string when absent."""
     if persona is None:
         return ""

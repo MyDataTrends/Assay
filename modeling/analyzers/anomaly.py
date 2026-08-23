@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import logging
 from typing import Any
-from typing_extensions import override
 
 import pandas as pd
+from typing_extensions import override
+
+from utils.logging import log_metrics
 
 from ..anomaly import detect_anomalies
 from ..interfaces import Analyzer
-from utils.logging import log_metrics
 
 
 class AnomalyAnalyzer(Analyzer):

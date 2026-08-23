@@ -10,7 +10,6 @@ Datasets referenced here are the ones tracked in datasets/, so the
 harness works on a fresh clone with no downloads.
 """
 from dataclasses import dataclass, field
-from typing import Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -19,8 +18,8 @@ class GoldenQuery:
     query: str
     dataset: str                      # filename under datasets/
     expected_intent: str              # Intent enum value
-    expected_tool: Optional[str] = None   # must appear in the plan, if set
-    checks: Tuple[str, ...] = field(default_factory=tuple)
+    expected_tool: str | None = None   # must appear in the plan, if set
+    checks: tuple[str, ...] = field(default_factory=tuple)
     requires_network: bool = False    # skipped unless --network
     notes: str = ""
 

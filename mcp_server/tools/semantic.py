@@ -7,19 +7,19 @@ semantic analysis of column names, types, and content.
 from __future__ import annotations  # Defer type annotation evaluation
 
 import logging
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 # Lazy import - pandas is imported inside methods when needed
 if TYPE_CHECKING:
-    import pandas as pd
+    pass
 
 from . import (
     BaseTool,
     ToolCategory,
     ToolParameter,
+    error_response,
     register_category,
     success_response,
-    error_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ class SemanticAnalyzeDatasetsTool(BaseTool):
     category = "semantic"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "dataset_ids", "array",
@@ -53,7 +53,7 @@ class SemanticAnalyzeDatasetsTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         dataset_ids = arguments["dataset_ids"]
         
         if not session:
@@ -155,7 +155,7 @@ class SemanticSuggestMergeKeysTool(BaseTool):
     category = "semantic"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "source_dataset", "string",
@@ -169,7 +169,7 @@ class SemanticSuggestMergeKeysTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         source_id = arguments["source_dataset"]
         target_id = arguments["target_dataset"]
         
@@ -268,7 +268,7 @@ class SemanticMergeTool(BaseTool):
     category = "semantic"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "left_dataset", "string",
@@ -310,7 +310,7 @@ class SemanticMergeTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         left_id = arguments["left_dataset"]
         right_id = arguments["right_dataset"]
         left_on = arguments["left_on"]
@@ -385,7 +385,7 @@ class SemanticScoreSimilarityTool(BaseTool):
     category = "semantic"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "dataset_ids", "array",
@@ -396,7 +396,7 @@ class SemanticScoreSimilarityTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         dataset_ids = arguments["dataset_ids"]
         
         if not session:
@@ -465,7 +465,7 @@ class SemanticEnrichTool(BaseTool):
     category = "semantic"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "dataset_id", "string",
@@ -485,7 +485,7 @@ class SemanticEnrichTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         dataset_id = arguments["dataset_id"]
         category = arguments.get("category")
         datalake_path = arguments.get("datalake_path", "datasets")

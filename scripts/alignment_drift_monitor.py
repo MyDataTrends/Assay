@@ -1,15 +1,16 @@
-import pandas as pd
 import re
 from collections import Counter
-from typing import Any, Dict, List, Optional
+from typing import Any
+
+import pandas as pd
 
 
-def generate_historical_stats(df: pd.DataFrame) -> Dict[str, Any]:
+def generate_historical_stats(df: pd.DataFrame) -> dict[str, Any]:
     """Generate baseline statistics from a clean DataFrame."""
     row_length_dist = df.notna().sum(axis=1).tolist()
     col_dtype_map = df.dtypes.to_dict()
 
-    col_token_patterns: Dict[str, Optional[re.Pattern]] = {}
+    col_token_patterns: dict[str, re.Pattern | None] = {}
     for col in df.select_dtypes(include="object").columns:
         sample = df[col].dropna().astype(str).head(100)
         if sample.empty:
@@ -30,10 +31,10 @@ def generate_historical_stats(df: pd.DataFrame) -> Dict[str, Any]:
 
 def monitor_alignment_drift(
     df_new: pd.DataFrame,
-    historical_stats: Dict[str, Any],
+    historical_stats: dict[str, Any],
     drift_threshold: float = 0.2,
     return_drifted_rows: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Check new dataframe for alignment drift against historical statistics."""
 
     total_rows = len(df_new)
@@ -49,12 +50,12 @@ def monitor_alignment_drift(
     mism_len = row_lengths[row_lengths != expected_mode] if expected_mode is not None else pd.Series([], dtype=int)
     flagged_rows.update(mism_len.index)
 
-    drift_metrics: Dict[str, Any] = {
-        "row_length_mismatches": int(len(mism_len))
+    drift_metrics: dict[str, Any] = {
+        "row_length_mismatches": len(mism_len)
     }
 
     # Column dtype mismatches
-    type_mismatches: List[str] = []
+    type_mismatches: list[str] = []
     for col, expected_dtype in historical_stats.get("col_dtype_map", {}).items():
         if col not in df_new.columns:
             type_mismatches.append(col)
@@ -66,7 +67,7 @@ def monitor_alignment_drift(
     drift_metrics["type_mismatches"] = type_mismatches
 
     # Pattern mismatches for text columns
-    pattern_mismatches: Dict[str, int] = {}
+    pattern_mismatches: dict[str, int] = {}
     for col, pattern in historical_stats.get("col_token_patterns", {}).items():
         if pattern is None or col not in df_new.columns:
             continue
@@ -79,7 +80,7 @@ def monitor_alignment_drift(
     drift_rate = len(flagged_rows) / total_rows if total_rows > 0 else 0.0
     drift_detected = drift_rate > drift_threshold
 
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "drift_detected": drift_detected,
         "drift_rate": drift_rate,
         "drift_metrics": drift_metrics,

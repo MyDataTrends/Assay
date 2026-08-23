@@ -1,10 +1,10 @@
 """
 Assay Ops Center - Standalone Administrative Interface.
 """
-import streamlit as st
 import sys
-import os
 from pathlib import Path
+
+import streamlit as st
 
 # Add project root to path
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -39,13 +39,14 @@ st.markdown("""
 
 from ui.agent_control import render_agent_control
 
+
 def main():
     with st.sidebar:
         st.title("🛡️ Ops Center")
         st.info("System Administration & Agent Orchestration")
         
         st.divider()
-        st.caption(f"Assay Core v2.0")
+        st.caption("Assay Core v2.0")
         st.caption(f"Python {sys.version.split(' ')[0]}")
     
     # Main Content

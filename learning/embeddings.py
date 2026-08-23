@@ -3,8 +3,6 @@ Embedding model wrapper for generating vector representations of code and text.
 Uses FastEmbed for lightweight, fast, local inference if available, 
 falling back to SentenceTransformers.
 """
-import os
-from typing import List, Union
 import numpy as np
 
 # Default to a high-quality but small model
@@ -41,7 +39,7 @@ class EmbeddingModel:
                     "or 'sentence-transformers'."
                 )
 
-    def embed(self, text: Union[str, List[str]], use_cache: bool = True) -> Union[np.ndarray, List[np.ndarray]]:
+    def embed(self, text: str | list[str], use_cache: bool = True) -> np.ndarray | list[np.ndarray]:
         """
         Generate embeddings for text.
         

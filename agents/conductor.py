@@ -10,7 +10,6 @@ import os
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.config import load_agent_configs
@@ -34,7 +33,7 @@ class ConductorAgent(BaseAgent):
     name = "conductor"
     trigger_type = TriggerType.CRON
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("conductor")
 
@@ -42,7 +41,7 @@ class ConductorAgent(BaseAgent):
         """Execute the daily orchestration workflow."""
         start = time.time()
         result = self._make_result()
-        sub_results: List[AgentResult] = []
+        sub_results: list[AgentResult] = []
 
         try:
             # 1. Gather context
@@ -85,7 +84,7 @@ class ConductorAgent(BaseAgent):
         )
         return result
 
-    def _scan_github(self) -> Dict:
+    def _scan_github(self) -> dict:
         """Scan GitHub for repo stats. Returns metrics dict."""
         try:
             from agents.tools.github_client import GitHubClient
@@ -108,13 +107,13 @@ class ConductorAgent(BaseAgent):
             logger.warning("GitHub scan failed: %s", exc)
             return {"github_error": str(exc)}
 
-    def _run_sub_agents(self) -> List[AgentResult]:
+    def _run_sub_agents(self) -> list[AgentResult]:
         """Run all enabled sub-agents (excluding self)."""
         results = []
         configs = load_agent_configs()
 
         # Import lazily to avoid circular imports
-        from agents.cli import _register_agents, _AGENT_CLASSES
+        from agents.cli import _AGENT_CLASSES, _register_agents
         _register_agents()
 
         for name, agent_cls in _AGENT_CLASSES.items():
@@ -136,7 +135,7 @@ class ConductorAgent(BaseAgent):
 
         return results
 
-    def _compile_digest(self, sub_results: List[AgentResult], metrics: Dict) -> str:
+    def _compile_digest(self, sub_results: list[AgentResult], metrics: dict) -> str:
         """Compile all results into a markdown daily digest."""
         today = datetime.utcnow().strftime("%Y-%m-%d")
         lines = [

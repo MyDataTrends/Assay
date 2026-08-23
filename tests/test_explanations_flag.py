@@ -2,8 +2,8 @@ import importlib
 import sys
 import types
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 
 def _reload_modules(monkeypatch, enabled: bool):

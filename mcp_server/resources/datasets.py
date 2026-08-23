@@ -5,12 +5,12 @@ Exposes active session datasets as readable resources.
 """
 from __future__ import annotations
 
-from typing import Any, List, Optional, TYPE_CHECKING
-import json
+from typing import TYPE_CHECKING, Any
+
 from . import BaseResourceProvider, ResourceInfo, register_provider
 
 if TYPE_CHECKING:
-    import pandas as pd
+    pass
 
 
 class DatasetResourceProvider(BaseResourceProvider):
@@ -24,7 +24,7 @@ class DatasetResourceProvider(BaseResourceProvider):
     
     name = "datasets"
     
-    def list_resources(self, session=None) -> List[ResourceInfo]:
+    def list_resources(self, session=None) -> list[ResourceInfo]:
         """List available datasets in the session."""
         if not session:
             return []

@@ -11,7 +11,6 @@ import subprocess
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import List, Optional
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -39,7 +38,7 @@ class MarketingAgent(BaseAgent):
     name = "marketing"
     trigger_type = TriggerType.CRON
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("marketing")
         DIGEST_DIR.mkdir(parents=True, exist_ok=True)
@@ -124,7 +123,7 @@ class MarketingAgent(BaseAgent):
 
     # ── Git helpers ───────────────────────────────────────────────────
 
-    def _get_recent_commits(self, days: int = 7) -> List[str]:
+    def _get_recent_commits(self, days: int = 7) -> list[str]:
         """Return commit subjects from the last N days."""
         since = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
         try:
@@ -140,7 +139,7 @@ class MarketingAgent(BaseAgent):
             logger.debug("git log unavailable, returning empty commit list")
             return []
 
-    def _summarize_changelog(self, commits: List[str]) -> str:
+    def _summarize_changelog(self, commits: list[str]) -> str:
         """Use LLM to produce a user-facing changelog summary, or fall back to a bullet list."""
         if not commits:
             return ""
@@ -167,7 +166,7 @@ class MarketingAgent(BaseAgent):
 
     # ── Knowledge base helpers ────────────────────────────────────────
 
-    def _read_productizer_docs(self) -> List[str]:
+    def _read_productizer_docs(self) -> list[str]:
         """Read markdown content from the productizer sales kit directory."""
         sales_kit_dir = KB_PRODUCT_DIR / "sales_kits"
         if not sales_kit_dir.exists():
@@ -193,7 +192,7 @@ class MarketingAgent(BaseAgent):
     def _generate_drafts(
         self,
         changelog: str,
-        productizer_docs: List[str],
+        productizer_docs: list[str],
     ) -> dict:
         """Generate platform-specific post drafts. Returns {platform: content}."""
         context = self._build_context(changelog, productizer_docs)
@@ -204,7 +203,7 @@ class MarketingAgent(BaseAgent):
             "twitter": self._draft_twitter(context),
         }
 
-    def _build_context(self, changelog: str, productizer_docs: List[str]) -> str:
+    def _build_context(self, changelog: str, productizer_docs: list[str]) -> str:
         parts = []
         if changelog:
             parts.append(f"CHANGELOG:\n{changelog}")

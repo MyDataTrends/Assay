@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 
@@ -45,11 +45,11 @@ class ConnectorSuggestion:
     name: str
     reason: str
     score: float
-    datasets: List[Dataset] = field(default_factory=list)
+    datasets: list[Dataset] = field(default_factory=list)
 
 
 # Posture affinities from ARCHITECTURE.md's Research Postures table.
-_POSTURE_CONNECTORS: Dict[str, List[str]] = {
+_POSTURE_CONNECTORS: dict[str, list[str]] = {
     "validator": ["fred", "census"],
     "explorer": ["fred", "world_bank"],
     "monitor": ["fred"],            # + BLS when a connector exists
@@ -58,7 +58,7 @@ _POSTURE_CONNECTORS: Dict[str, List[str]] = {
 }
 
 # Query keywords → connector domains
-_DOMAIN_SIGNALS: Dict[str, List[str]] = {
+_DOMAIN_SIGNALS: dict[str, list[str]] = {
     "fred": [
         r"\b(gdp|unemploy|inflation|cpi|interest rate|fed(eral)? funds|treasury|"
         r"mortgage|payroll|labor force|recession|economic|economy|macro)\b",
@@ -77,13 +77,13 @@ _DOMAIN_SIGNALS: Dict[str, List[str]] = {
 class ConnectorRegistry:
     """Persona-aware discovery over the public_data connectors."""
 
-    def __init__(self, connectors: Optional[Dict[str, Any]] = None):
+    def __init__(self, connectors: dict[str, Any] | None = None):
         """``connectors`` overrides the default set (used in tests)."""
         self._connectors = connectors or self._default_connectors()
 
     @staticmethod
-    def _default_connectors() -> Dict[str, Any]:
-        instances: Dict[str, Any] = {}
+    def _default_connectors() -> dict[str, Any]:
+        instances: dict[str, Any] = {}
         try:
             from public_data.connectors.fred import FREDConnector
             instances["fred"] = FREDConnector()
@@ -102,7 +102,7 @@ class ConnectorRegistry:
         return instances
 
     # ----- discovery -----
-    def search(self, query: str, limit: int = 8) -> List[Dataset]:
+    def search(self, query: str, limit: int = 8) -> list[Dataset]:
         """Match the query against connectors' known series catalogs.
 
         Offline-first: matches names/descriptions/ids of each connector's
@@ -112,7 +112,7 @@ class ConnectorRegistry:
         if not tokens:
             return []
 
-        hits: List[tuple] = []
+        hits: list[tuple] = []
         for cid, connector in self._connectors.items():
             try:
                 series_list = connector.get_available_series()
@@ -139,7 +139,7 @@ class ConnectorRegistry:
         hits.sort(key=lambda h: h[0], reverse=True)
         return [d for _, d in hits[:limit]]
 
-    def suggest(self, persona, query: str = "", limit: int = 3) -> List[ConnectorSuggestion]:
+    def suggest(self, persona, query: str = "", limit: int = 3) -> list[ConnectorSuggestion]:
         """Ranked connector suggestions for a posture + query.
 
         ``persona`` is a PersonaContext (or None). Scoring: posture affinity
@@ -151,7 +151,7 @@ class ConnectorRegistry:
         affinities = _POSTURE_CONNECTORS.get(posture, [])
         query_lower = (query or "").lower()
 
-        scored: List[ConnectorSuggestion] = []
+        scored: list[ConnectorSuggestion] = []
         for cid, connector in self._connectors.items():
             score = 0.0
             reasons = []
@@ -197,7 +197,7 @@ class ConnectorRegistry:
         return df
 
 
-_registry: Optional[ConnectorRegistry] = None
+_registry: ConnectorRegistry | None = None
 
 
 def get_connector_registry() -> ConnectorRegistry:

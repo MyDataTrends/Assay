@@ -5,8 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pandas as pd
 
-from modeling.anomaly import detect_anomalies
 from descriptive.stats import generate_descriptives
+from modeling.anomaly import detect_anomalies
 
 
 def test_detect_anomalies_basic():

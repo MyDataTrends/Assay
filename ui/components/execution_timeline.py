@@ -4,8 +4,8 @@ Execution Timeline Component.
 Renders the right-panel trace of every step the system took to produce a result.
 Reads from session_state["execution_trace"] which is a list of step dicts.
 """
+
 import streamlit as st
-from typing import Optional
 
 _STATUS_ICON = {
     "success": "🟢",
@@ -25,9 +25,9 @@ _PLAN_TYPE_LABEL = {
 def render_execution_timeline(
     trace: list,
     advanced: bool = False,
-    intent: Optional[str] = None,
-    plan_type: Optional[str] = None,
-    confidence: Optional[float] = None,
+    intent: str | None = None,
+    plan_type: str | None = None,
+    confidence: float | None = None,
 ):
     """
     Render the execution timeline in the right panel.

@@ -18,7 +18,7 @@ class _NoopCounter:  # pragma: no cover - simple no-op implementation
 
 if ENABLE_PROMETHEUS:
     try:
-        from prometheus_client import Counter, REGISTRY  # type: ignore
+        from prometheus_client import REGISTRY, Counter  # type: ignore
     except Exception:  # pragma: no cover - optional dependency
         Counter = _NoopCounter  # type: ignore
 else:  # metrics explicitly disabled

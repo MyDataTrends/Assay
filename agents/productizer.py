@@ -8,11 +8,9 @@ This helps monetize the app by showing specific value propositions to different 
 from __future__ import annotations
 
 import json
-import os
-import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 
@@ -32,6 +30,7 @@ KB_PRODUCT_DIR = Path(__file__).resolve().parents[1] / "agents" / "knowledge_bas
 
 from mcp_server.discovery_agent import APIDiscoveryAgent
 
+
 class ProductizerAgent(BaseAgent):
     """
     Vertical Sales & Use Case Generator.
@@ -50,7 +49,7 @@ class ProductizerAgent(BaseAgent):
     name = "productizer"
     trigger_type = TriggerType.MANUAL
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("productizer")
         
@@ -117,7 +116,7 @@ class ProductizerAgent(BaseAgent):
 
         return result
 
-    def _source_data(self, topic: str, result: AgentResult) -> Optional[Path]:
+    def _source_data(self, topic: str, result: AgentResult) -> Path | None:
         """Use DiscoveryAgent to fetch data for a topic."""
         try:
             discoverer = APIDiscoveryAgent()
@@ -152,7 +151,7 @@ class ProductizerAgent(BaseAgent):
             logger.error(f"Error sourcing data: {e}")
             return None
 
-    def _find_latest_dataset(self) -> Optional[Path]:
+    def _find_latest_dataset(self) -> Path | None:
         """Find the most recently modified CSV/Excel in User_Data."""
         if not USER_DATA_DIR.exists():
             return None
@@ -164,7 +163,7 @@ class ProductizerAgent(BaseAgent):
         candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return candidates[0]
 
-    def _profile_dataset(self, file_path: Path) -> Dict[str, Any]:
+    def _profile_dataset(self, file_path: Path) -> dict[str, Any]:
         """Load and profile the dataset."""
         if file_path.suffix == ".csv":
             df = pd.read_csv(file_path, nrows=100)
@@ -183,7 +182,7 @@ class ProductizerAgent(BaseAgent):
             "sample": df.head(3).to_dict(orient="records"),
         }
 
-    def _generate_sales_kit(self, profile: Dict[str, Any], filename: str) -> Dict[str, Any]:
+    def _generate_sales_kit(self, profile: dict[str, Any], filename: str) -> dict[str, Any]:
         """generate a compelling Sales Kit for this data's vertical."""
         
         prompt = f"""
@@ -242,7 +241,7 @@ class ProductizerAgent(BaseAgent):
                 "raw_content": response
             }
 
-    def _save_sales_kit(self, kit: Dict[str, Any], filename: str) -> Path:
+    def _save_sales_kit(self, kit: dict[str, Any], filename: str) -> Path:
         """Save the Sales Kit as a polished Markdown document."""
         timestamp = datetime.now().strftime("%Y%m%d")
         vertical_slug = kit.get("vertical", "general").lower().replace(" ", "_")

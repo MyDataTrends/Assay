@@ -7,12 +7,11 @@ Results are captured in AgentResult for aggregation by the Conductor.
 
 from __future__ import annotations
 
-import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from utils.logging import get_logger
 
@@ -49,11 +48,11 @@ class AgentResult:
     """Captures the outcome of an agent run."""
     agent_name: str
     success: bool
-    actions_taken: List[str] = field(default_factory=list)
-    escalations: List[Escalation] = field(default_factory=list)
+    actions_taken: list[str] = field(default_factory=list)
+    escalations: list[Escalation] = field(default_factory=list)
     summary: str = ""
-    metrics: Dict[str, Any] = field(default_factory=dict)
-    error: Optional[str] = None
+    metrics: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
     duration_seconds: float = 0.0
     timestamp: str = field(default_factory=lambda: datetime.utcnow().isoformat())
 
@@ -68,7 +67,7 @@ class AgentResult:
             source_agent=self.agent_name,
         ))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "agent_name": self.agent_name,
             "success": self.success,
@@ -99,7 +98,7 @@ class AgentConfig:
     dry_run: bool = True          # Safe default: agents report but don't act
     schedule: str = "daily"       # "daily", "weekly", "on_event"
     llm_model: str = "claude-3-5-sonnet"
-    extra: Dict[str, Any] = field(default_factory=dict)
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 class BaseAgent(ABC):
@@ -113,7 +112,7 @@ class BaseAgent(ABC):
     name: str = "base"
     trigger_type: TriggerType = TriggerType.CRON
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         self.config = config or AgentConfig(name=self.name)
         self.logger = get_logger(f"agents.{self.name}")
 

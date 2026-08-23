@@ -2,8 +2,9 @@
 Tests for the Conductor agent.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
 
 from agents.base import AgentConfig, AgentResult, Priority
 from agents.conductor import ConductorAgent

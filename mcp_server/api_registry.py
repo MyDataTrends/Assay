@@ -12,8 +12,8 @@ This registry enables the autonomous data agent to:
 3. Route requests to the correct endpoints
 """
 import logging
-from typing import Dict, List, Any, Optional
 from dataclasses import dataclass, field
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -24,9 +24,9 @@ class APIEndpoint:
     path: str
     method: str = "GET"
     description: str = ""
-    params: List[str] = field(default_factory=list)
-    required_params: List[str] = field(default_factory=list)
-    example: Optional[str] = None
+    params: list[str] = field(default_factory=list)
+    required_params: list[str] = field(default_factory=list)
+    example: str | None = None
 
 
 @dataclass  
@@ -39,23 +39,23 @@ class APIDefinition:
     
     # Authentication
     auth_type: str  # "none", "api_key", "oauth2", "bearer"
-    auth_config: Dict[str, Any] = field(default_factory=dict)
-    signup_url: Optional[str] = None
+    auth_config: dict[str, Any] = field(default_factory=dict)
+    signup_url: str | None = None
     free_tier: bool = True
     
     # Data types for intent matching
-    data_types: List[str] = field(default_factory=list)
-    keywords: List[str] = field(default_factory=list)
+    data_types: list[str] = field(default_factory=list)
+    keywords: list[str] = field(default_factory=list)
     
     # Endpoints
-    endpoints: List[APIEndpoint] = field(default_factory=list)
+    endpoints: list[APIEndpoint] = field(default_factory=list)
     
     # Rate limiting
-    rate_limit: Optional[int] = None  # Requests per minute
+    rate_limit: int | None = None  # Requests per minute
     
     # Documentation
-    docs_url: Optional[str] = None
-    openapi_url: Optional[str] = None  # OpenAPI/Swagger spec URL for auto-generation
+    docs_url: str | None = None
+    openapi_url: str | None = None  # OpenAPI/Swagger spec URL for auto-generation
     
     # Status
     enabled: bool = True
@@ -65,7 +65,7 @@ class APIDefinition:
 # API Registry
 # =============================================================================
 
-API_REGISTRY: Dict[str, APIDefinition] = {}
+API_REGISTRY: dict[str, APIDefinition] = {}
 
 
 def _register(api: APIDefinition) -> None:
@@ -1152,17 +1152,17 @@ _register(APIDefinition(
 # Registry Functions
 # =============================================================================
 
-def get_api(api_id: str) -> Optional[APIDefinition]:
+def get_api(api_id: str) -> APIDefinition | None:
     """Get an API definition by ID."""
     return API_REGISTRY.get(api_id)
 
 
-def get_all_apis() -> List[APIDefinition]:
+def get_all_apis() -> list[APIDefinition]:
     """Get all registered APIs."""
     return list(API_REGISTRY.values())
 
 
-def search_apis_by_query(query: str) -> List[Dict[str, Any]]:
+def search_apis_by_query(query: str) -> list[dict[str, Any]]:
     """
     Search for APIs matching a natural language query.
     
@@ -1219,12 +1219,12 @@ def search_apis_by_query(query: str) -> List[Dict[str, Any]]:
     return results
 
 
-def get_apis_requiring_auth() -> List[APIDefinition]:
+def get_apis_requiring_auth() -> list[APIDefinition]:
     """Get all APIs that require authentication."""
     return [api for api in API_REGISTRY.values() if api.auth_type != "none"]
 
 
-def get_auth_instructions(api_id: str) -> Optional[Dict[str, Any]]:
+def get_auth_instructions(api_id: str) -> dict[str, Any] | None:
     """Get authentication instructions for an API."""
     api = get_api(api_id)
     if not api:

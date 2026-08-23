@@ -6,23 +6,22 @@ Now unified with the central llm_manager.
 import logging
 import threading
 import time
-import pandas as pd
-from typing import Optional, Dict
 
-from preprocessing.prompt_templates import generate_prompt
-from preprocessing.metadata_parser import parse_metadata
-from preprocessing.sanitize import redact
+import pandas as pd
+
 from config import (
-    LLM_TOKEN_BUDGET,
-    LLM_TEMPERATURE,
-    LLM_MAX_INPUT_CHARS,
-    LLM_NON_PRINTABLE_THRESHOLD,
     LLM_CACHE_TTL,
     LLM_MAX_CONCURRENCY,
+    LLM_MAX_INPUT_CHARS,
+    LLM_NON_PRINTABLE_THRESHOLD,
+    LLM_TOKEN_BUDGET,
 )
 
 # Import unified interface
 from llm_manager.llm_interface import get_llm_completion
+from preprocessing.metadata_parser import parse_metadata
+from preprocessing.prompt_templates import generate_prompt
+from preprocessing.sanitize import redact
 
 _logger = logging.getLogger(__name__)
 
@@ -50,7 +49,7 @@ def _guard_input(text: str) -> str:
 # Repeated identical prompts are common (retries, multi-step pipelines re-asking
 # the same schema question), and a local model serves them slowly. The cap keeps
 # concurrent generations bounded, which matters for single-process local models.
-_CACHE: Dict[tuple, tuple] = {}
+_CACHE: dict[tuple, tuple] = {}
 _CACHE_LOCK = threading.Lock()
 _CONCURRENCY = threading.Semaphore(max(1, LLM_MAX_CONCURRENCY))
 

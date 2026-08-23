@@ -4,8 +4,8 @@ import json
 import boto3
 from moto import mock_aws
 
-import storage.session_db as session_db
 import storage.local_backend as local_backend
+import storage.session_db as session_db
 
 
 def setup_table():

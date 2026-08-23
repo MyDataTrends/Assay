@@ -13,14 +13,15 @@ import asyncio
 import json
 import logging
 import sys
-import traceback
-from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Union
-from datetime import datetime
 import time
+import traceback
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
-from .config import get_config, MCPConfig
-from .session import get_session_manager, MCPSession, SessionManager
+from .config import MCPConfig, get_config
+from .session import MCPSession, SessionManager, get_session_manager
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +46,12 @@ class ToolDefinition:
     """Definition of an MCP tool."""
     name: str
     description: str
-    input_schema: Dict[str, Any]
+    input_schema: dict[str, Any]
     handler: Callable
     category: str = "general"
     requires_session: bool = True
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to MCP tool format."""
         return {
             "name": self.name,
@@ -67,9 +68,9 @@ class ResourceDefinition:
     name: str
     description: str
     mime_type: str = "application/json"
-    handler: Optional[Callable] = None
+    handler: Callable | None = None
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to MCP resource format."""
         return {
             "uri": self.uri,
@@ -89,15 +90,15 @@ class MCPServer:
     
     def __init__(
         self,
-        config: Optional[MCPConfig] = None,
-        session_manager: Optional[SessionManager] = None
+        config: MCPConfig | None = None,
+        session_manager: SessionManager | None = None
     ):
         self.config = config or get_config()
         self.session_manager = session_manager or get_session_manager()
         
         # Registered tools and resources
-        self._tools: Dict[str, ToolDefinition] = {}
-        self._resources: Dict[str, ResourceDefinition] = {}
+        self._tools: dict[str, ToolDefinition] = {}
+        self._resources: dict[str, ResourceDefinition] = {}
         
         # Server info
         self.name = "assay-mcp"
@@ -161,9 +162,9 @@ class MCPServer:
     
     async def _handle_session_create(
         self, 
-        arguments: Dict[str, Any], 
-        session: Optional[MCPSession] = None
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any], 
+        session: MCPSession | None = None
+    ) -> dict[str, Any]:
         """Handle session_create tool call."""
         user_id = arguments.get("user_id")
         session = self.session_manager.create_session(user_id=user_id)
@@ -175,9 +176,9 @@ class MCPServer:
     
     async def _handle_session_status(
         self, 
-        arguments: Dict[str, Any],
-        session: Optional[MCPSession] = None
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any],
+        session: MCPSession | None = None
+    ) -> dict[str, Any]:
         """Handle session_status tool call."""
         session_id = arguments.get("session_id")
         target_session = self.session_manager.get_session(session_id)
@@ -187,9 +188,9 @@ class MCPServer:
     
     async def _handle_session_list(
         self, 
-        arguments: Dict[str, Any],
-        session: Optional[MCPSession] = None
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any],
+        session: MCPSession | None = None
+    ) -> dict[str, Any]:
         """Handle session_list tool call."""
         sessions = self.session_manager.list_sessions()
         return {
@@ -210,11 +211,11 @@ class MCPServer:
         self._resources[resource.uri] = resource
         logger.debug(f"Registered resource: {resource.uri}")
     
-    def list_tools(self) -> List[Dict[str, Any]]:
+    def list_tools(self) -> list[dict[str, Any]]:
         """Get list of all registered tools."""
         return [tool.to_dict() for tool in self._tools.values()]
     
-    def list_resources(self) -> List[Dict[str, Any]]:
+    def list_resources(self) -> list[dict[str, Any]]:
         """Get list of all registered resources."""
         # Static resources
         resources = [res.to_dict() for res in self._resources.values()]
@@ -238,7 +239,7 @@ class MCPServer:
             
         return resources
     
-    async def handle_request(self, request: Dict[str, Any]) -> Dict[str, Any]:
+    async def handle_request(self, request: dict[str, Any]) -> dict[str, Any]:
         """
         Handle a JSON-RPC 2.0 request.
         
@@ -279,7 +280,7 @@ class MCPServer:
             logger.error(f"Error handling request: {e}\n{traceback.format_exc()}")
             return self._error_response(request_id, INTERNAL_ERROR, str(e))
     
-    async def _route_method(self, method: str, params: Dict[str, Any]) -> Any:
+    async def _route_method(self, method: str, params: dict[str, Any]) -> Any:
         """Route a method call to the appropriate handler."""
         
         # Initialize request
@@ -308,7 +309,7 @@ class MCPServer:
         
         raise ValueError(f"Unknown method: {method}")
     
-    async def _handle_initialize(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_initialize(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle MCP initialize request."""
         return {
             "protocolVersion": "2024-11-05",
@@ -322,7 +323,7 @@ class MCPServer:
             }
         }
     
-    async def _handle_tool_call(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_tool_call(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle tool execution request."""
         tool_name = params.get("name")
         arguments = params.get("arguments", {})
@@ -394,7 +395,7 @@ class MCPServer:
             
             raise
     
-    async def _handle_resource_read(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_resource_read(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle resource read request."""
         uri = params.get("uri")
         if not uri:
@@ -445,7 +446,7 @@ class MCPServer:
         code: int, 
         message: str,
         data: Any = None
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Create a JSON-RPC error response."""
         error = {"code": code, "message": message}
         if data:
@@ -521,7 +522,7 @@ class MCPServer:
 
         logger.info("MCP server (stdio) stopped")
 
-    def _write_response_sync(self, response: Optional[Dict[str, Any]]) -> None:
+    def _write_response_sync(self, response: dict[str, Any] | None) -> None:
         """Write one JSON-RPC response line to stdout.
 
         Notifications produce no response — handle_request returns None for
@@ -534,8 +535,8 @@ class MCPServer:
 
     async def _write_response(
         self,
-        writer: Optional[asyncio.StreamWriter],
-        response: Optional[Dict[str, Any]],
+        writer: asyncio.StreamWriter | None,
+        response: dict[str, Any] | None,
     ) -> None:
         """Async shim kept for the HTTP path and existing callers/tests."""
         self._write_response_sync(response)
@@ -544,7 +545,7 @@ class MCPServer:
     # HTTP Transport
     # =========================================================================
     
-    async def run_http(self, host: Optional[str] = None, port: Optional[int] = None) -> None:
+    async def run_http(self, host: str | None = None, port: int | None = None) -> None:
         """Run the MCP server using HTTP transport."""
         try:
             from aiohttp import web
@@ -630,7 +631,7 @@ class MCPServer:
 
 
 def create_server(
-    config: Optional[MCPConfig] = None,
+    config: MCPConfig | None = None,
     register_all_tools: bool = True
 ) -> MCPServer:
     """
@@ -715,6 +716,7 @@ def main():
 
 import atexit
 import signal
+
 
 def _force_exit_handler():
     """Ensure all tasks are cancelled and loops stopped on exit."""

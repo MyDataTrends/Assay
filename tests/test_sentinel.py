@@ -2,8 +2,9 @@
 Tests for the Sentinel (QA) agent.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
 
 from agents.base import AgentConfig, Priority
 from agents.sentinel import SentinelAgent

@@ -1,11 +1,11 @@
 import json
-from llm_manager.llm_interface import get_llm_completion
-from preprocessing.sanitize import redact
+
 from config import (
-    MISTRAL_MODEL_PATH,
     LLM_SUMMARY_TOKEN_BUDGET,
     LLM_TEMPERATURE,
 )
+from llm_manager.llm_interface import get_llm_completion
+from preprocessing.sanitize import redact
 
 
 def generate_summary(

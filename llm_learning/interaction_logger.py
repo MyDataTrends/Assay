@@ -8,14 +8,14 @@ Features:
 - Gamification metrics (examples collected, milestones)
 """
 
-import sqlite3
-import logging
-from datetime import datetime
-from pathlib import Path
-from typing import Optional, Dict, Any, List
-from dataclasses import dataclass
-from enum import Enum
 import json
+import logging
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime
+from enum import Enum
+from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -39,14 +39,14 @@ class Outcome(Enum):
 @dataclass
 class Interaction:
     """A single LLM interaction."""
-    id: Optional[int] = None
+    id: int | None = None
     session_id: str = ""
     interaction_type: str = ""
     prompt: str = ""
     response: str = ""
     code_generated: str = ""
-    execution_success: Optional[bool] = None
-    rating: Optional[float] = None
+    execution_success: bool | None = None
+    rating: float | None = None
     outcome: str = "pending"
     retry_count: int = 0
     response_time_ms: int = 0
@@ -78,7 +78,7 @@ class InteractionLogger:
     
     _instance = None
     
-    def __init__(self, db_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None = None):
         if db_path is None:
             db_path = Path.home() / ".assay" / "interactions.db"
         
@@ -149,7 +149,7 @@ class InteractionLogger:
         response: str,
         interaction_type: InteractionType = InteractionType.CHAT,
         code_generated: str = "",
-        execution_success: Optional[bool] = None,
+        execution_success: bool | None = None,
         response_time_ms: int = 0,
         dataset_name: str = "",
         session_id: str = ""
@@ -216,7 +216,7 @@ class InteractionLogger:
             """, (session_id, f"%{prompt[:50]}%"))
             conn.commit()
     
-    def get_learning_progress(self) -> Dict[str, Any]:
+    def get_learning_progress(self) -> dict[str, Any]:
         """
         Get gamification metrics for UI display.
         
@@ -285,7 +285,7 @@ class InteractionLogger:
                 except:
                     pass
     
-    def get_frustration_signals(self) -> List[Dict]:
+    def get_frustration_signals(self) -> list[dict]:
         """Get interactions with high retry counts (user frustration)."""
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
@@ -298,7 +298,7 @@ class InteractionLogger:
             
             return [dict(row) for row in rows]
     
-    def get_success_rate(self, days: int = 7) -> Dict[str, float]:
+    def get_success_rate(self, days: int = 7) -> dict[str, float]:
         """Get success rates by interaction type."""
         with sqlite3.connect(self.db_path) as conn:
             rows = conn.execute("""
@@ -315,7 +315,7 @@ class InteractionLogger:
                 for row in rows
             }
 
-    def summarize_session(self, session_id: str, pin: bool = False) -> Dict[str, Any]:
+    def summarize_session(self, session_id: str, pin: bool = False) -> dict[str, Any]:
         """
         Summarize a session's interactions into a compact summary.
         
@@ -429,7 +429,7 @@ class InteractionLogger:
                 logger.info(f"Purged {deleted} old interactions (kept summaries)")
             return deleted
     
-    def get_db_stats(self) -> Dict[str, Any]:
+    def get_db_stats(self) -> dict[str, Any]:
         """Get database statistics for monitoring memory growth."""
         with sqlite3.connect(self.db_path) as conn:
             interactions_count = conn.execute("SELECT COUNT(*) FROM interactions").fetchone()[0]
@@ -445,7 +445,7 @@ class InteractionLogger:
 
 
 # Singleton access
-_logger_instance: Optional[InteractionLogger] = None
+_logger_instance: InteractionLogger | None = None
 
 
 def get_interaction_logger() -> InteractionLogger:

@@ -1,14 +1,14 @@
+import logging
 import os
 import sqlite3
-import logging
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable, List
 
+import boto3
 import pandas as pd
 
+from config import BUCKET_NAME, SEMANTIC_INDEX_KEY, USE_CLOUD
 from preprocessing.metadata_parser import infer_column_meta
-from config import USE_CLOUD, BUCKET_NAME, SEMANTIC_INDEX_KEY
-import boto3
 
 logger = logging.getLogger(__name__)
 
@@ -75,7 +75,7 @@ def build_index(datasets_dir: str = "datasets", db_path: str | os.PathLike = DEF
         s3.upload_file(str(db_path), BUCKET_NAME, SEMANTIC_INDEX_KEY)
 
 
-def find_tables_by_roles(roles: Iterable[str], db_path: str | os.PathLike = DEFAULT_DB_PATH) -> List[str]:
+def find_tables_by_roles(roles: Iterable[str], db_path: str | os.PathLike = DEFAULT_DB_PATH) -> list[str]:
     """Return table names that contain columns matching any of ``roles`` sorted by count."""
     roles = list(roles)
     if not roles:
@@ -90,7 +90,7 @@ def find_tables_by_roles(roles: Iterable[str], db_path: str | os.PathLike = DEFA
     return results
 
 
-def get_table_metadata(table_name: str, db_path: str | os.PathLike = DEFAULT_DB_PATH) -> List[tuple[str, str]]:
+def get_table_metadata(table_name: str, db_path: str | os.PathLike = DEFAULT_DB_PATH) -> list[tuple[str, str]]:
     """Return list of (column_name, role) for ``table_name`` from the index."""
     conn = sqlite3.connect(db_path)
     cur = conn.cursor()

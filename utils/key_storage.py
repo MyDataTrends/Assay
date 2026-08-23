@@ -4,11 +4,9 @@ Secure Key Storage - Encrypted storage for API keys.
 Uses Fernet (symmetric encryption) to store keys locally.
 If cryptography is not available, falls back to a hidden JSON (with warning).
 """
-import os
 import json
 import logging
 from pathlib import Path
-from typing import Dict, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +52,7 @@ class KeyStorage:
         data[service] = api_key
         self._save_data(data)
 
-    def get_key(self, service: str) -> Optional[str]:
+    def get_key(self, service: str) -> str | None:
         """Get a key for a service."""
         data = self._load_data()
         return data.get(service)
@@ -63,7 +61,7 @@ class KeyStorage:
         """List services with stored keys."""
         return list(self._load_data().keys())
 
-    def _load_data(self) -> Dict[str, str]:
+    def _load_data(self) -> dict[str, str]:
         """Load and decrypt data."""
         if HAS_CRYPTO and self._fernet:
             if not self.secrets_file.exists():
@@ -84,7 +82,7 @@ class KeyStorage:
             except Exception:
                 return {}
 
-    def _save_data(self, data: Dict[str, str]):
+    def _save_data(self, data: dict[str, str]):
         """Encrypt and save data."""
         if HAS_CRYPTO and self._fernet:
             json_bytes = json.dumps(data).encode("utf-8")

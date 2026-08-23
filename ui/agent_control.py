@@ -1,17 +1,18 @@
 """
 Agent Control Panel - UI for managing and monitoring Assay agents.
 """
-import streamlit as st
-import pandas as pd
-import time
 import os
-import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
+import streamlit as st
+
+from agents.cli import _AGENT_CLASSES, _create_agent, _register_agents
+
 # --- Imports for Functionality ---
-from agents.config import load_agent_configs, get_agent_config
-from agents.cli import _create_agent, _register_agents, _AGENT_CLASSES
+from agents.config import get_agent_config, load_agent_configs
 from agents.memory.operational import OperationalMemory
 from orchestration.orchestrate_workflow import run_workflow
 

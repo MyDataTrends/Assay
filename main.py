@@ -55,18 +55,19 @@ def _apply_cli_env_flags() -> None:
 
 _apply_cli_env_flags()
 
+import json
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import start_http_server
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt, StrictStr, constr
+
+from config import ENABLE_PROMETHEUS, get_bool
+from storage import session_db
 from utils.logging import configure_logging
 from utils.metrics import REQUESTS
-from config import ENABLE_PROMETHEUS, get_bool
-from prometheus_client import start_http_server
-import json
-
-from storage import session_db
 
 configure_logging()
 

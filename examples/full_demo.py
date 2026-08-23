@@ -16,11 +16,10 @@ Run with: python -m examples.full_demo
 
 from __future__ import annotations
 
-import json
 import os
 import sys
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
 # Ensure project root is in path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +54,6 @@ def demo_public_data_registry():
         list_sources,
         populate_registry,
         setup_all_datasets,
-        print_registry_summary,
     )
     
     print("\n📚 Initializing public data registry...")
@@ -89,8 +87,8 @@ def demo_semantic_index():
     """Demonstrate the semantic index."""
     print_header("SEMANTIC INDEX")
     
-    from catalog.semantic_index import build_index, find_tables_by_roles, get_table_metadata
     from catalog.public_data_sources import DATASETS_DIR
+    from catalog.semantic_index import build_index, find_tables_by_roles, get_table_metadata
     
     print("\n🔨 Building semantic index from datasets...")
     build_index(datasets_dir=str(DATASETS_DIR))
@@ -115,7 +113,6 @@ def demo_data_preprocessing():
     """Demonstrate data preprocessing and quality scoring."""
     print_header("DATA PREPROCESSING & QUALITY")
     
-    from orchestration.data_preprocessor import DataPreprocessor
     from orchestration.data_quality_scorer import compute_safety_metrics, summarize_for_display
     
     # Load sample data
@@ -177,7 +174,7 @@ def demo_semantic_enrichment():
     """Demonstrate semantic enrichment."""
     print_header("SEMANTIC ENRICHMENT")
     
-    from Integration.semantic_merge import rank_and_merge, find_candidate_tables
+    from Integration.semantic_merge import find_candidate_tables, rank_and_merge
     from preprocessing.metadata_parser import infer_column_meta
     
     # Create a simple user dataset with clear semantic columns
@@ -211,14 +208,14 @@ def demo_semantic_enrichment():
     print("\n🔗 Performing semantic merge (brute-force approach)...")
     enriched_df, report = rank_and_merge(user_data, meta, max_merges=3)
     
-    print(f"\n   📊 Merge Summary:")
+    print("\n   📊 Merge Summary:")
     print(f"      Tables considered: {report.get('tables_considered', 0)}")
     print(f"      Successful merges: {report.get('successful_merges', 0)}")
     print(f"      Failed attempts: {report.get('failed_attempts', 0)}")
     print(f"      Total new columns: {report.get('total_new_columns', 0)}")
     
     if report.get('merged_tables'):
-        print(f"\n   ✅ Successfully merged with:")
+        print("\n   ✅ Successfully merged with:")
         for detail in report.get('details', []):
             if detail.get('joined'):
                 print(f"      • {detail['table']} (+{detail['new_columns']} cols, {detail.get('match_rate', '?')} match)")
@@ -242,8 +239,8 @@ def demo_analyzer_selection():
     """Demonstrate automatic analyzer selection."""
     print_header("AUTOMATIC ANALYZER SELECTION")
     
-    from orchestration.analysis_selector import select_analyzer
     from modeling import REGISTRY
+    from orchestration.analysis_selector import select_analyzer
     
     print("\n📋 Available analyzers:")
     for name, analyzer_cls in REGISTRY.items():
@@ -253,7 +250,7 @@ def demo_analyzer_selection():
     sample_path = PROJECT_ROOT / "datasets" / "WA_Fn-UseC_-Telco-Customer-Churn.csv"
     df = pd.read_csv(sample_path)
     
-    print(f"\n🎯 Selecting best analyzer for Telco Churn dataset...")
+    print("\n🎯 Selecting best analyzer for Telco Churn dataset...")
     analyzer = select_analyzer(df)
     print(f"   Selected: {analyzer.__class__.__name__}")
     
@@ -314,7 +311,7 @@ def demo_full_workflow():
         
         # Show results
         if result:
-            print(f"\n   📊 Results:")
+            print("\n   📊 Results:")
             if "analysis_type" in result:
                 print(f"      Analysis type: {result['analysis_type']}")
             if "metrics" in result:

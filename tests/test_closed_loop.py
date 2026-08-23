@@ -1,19 +1,27 @@
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch, ANY
+from unittest.mock import ANY, MagicMock, patch
+
 import pandas as pd
-import sys
-import os
 
 # Ensure project root is in path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from orchestration.cascade_planner import (
-    CascadePlanner, Intent, PlanStep, ExecutionPlan, ExecutionResult,
-    PlanStatus, RoutingDecision, classify_intent_detailed,
+    CascadePlanner,
+    ExecutionPlan,
+    ExecutionResult,
+    Intent,
+    PlanStatus,
+    PlanStep,
+    RoutingDecision,
+    classify_intent_detailed,
 )
 from orchestration.plan_learner import PlanLearner
+
 
 class TestClosedLoop(unittest.TestCase):
     def setUp(self):

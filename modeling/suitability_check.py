@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from typing import Literal, Dict, Any
+from typing import Any, Literal
 
 import pandas as pd
 
-from config import MAX_ROWS_FIRST_PASS, MAX_FEATURES_FIRST_PASS
+from config import MAX_FEATURES_FIRST_PASS, MAX_ROWS_FIRST_PASS
 
 Task = Literal["regression", "classification", "unsure"]
 
 
-def assess_modelability(df: pd.DataFrame, target: str, task_hint: Task | None = None) -> Dict[str, Any]:
+def assess_modelability(df: pd.DataFrame, target: str, task_hint: Task | None = None) -> dict[str, Any]:
     """Evaluate whether a dataset is suitable for heavy modeling.
 
     The checks performed are intentionally lightweight so this can be called
@@ -17,7 +17,7 @@ def assess_modelability(df: pd.DataFrame, target: str, task_hint: Task | None = 
     boolean ``is_modelable`` along with basic diagnostics explaining any
     issues that might prevent modeling.
     """
-    result: Dict[str, Any] = {
+    result: dict[str, Any] = {
         "is_modelable": True,
         "reason": "ok",
         "task": "unsure",
@@ -81,7 +81,7 @@ def assess_modelability(df: pd.DataFrame, target: str, task_hint: Task | None = 
         result["reason"] = "borderline_feature_missing"
 
     # Cardinality flags for categorical features
-    card_flags: Dict[str, bool] = {}
+    card_flags: dict[str, bool] = {}
     for col in df.drop(columns=[target]).columns[:MAX_FEATURES_FIRST_PASS]:
         s = df[col]
         if not pd.api.types.is_numeric_dtype(s):

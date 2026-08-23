@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+
 import pandas as pd
+
 
 class Analyzer(ABC):
     """Common contract for every modelling / analysis strategy."""
@@ -17,4 +19,3 @@ class Analyzer(ABC):
 
         Must return ``{'summary': [...], 'artifacts': {...}}``.
         """
-        pass

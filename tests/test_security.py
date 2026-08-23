@@ -1,8 +1,9 @@
 from pathlib import Path
+
 import pytest
 
-from storage.local_backend import LocalStorage
 from modeling.model_training import load_model
+from storage.local_backend import LocalStorage
 
 
 def test_put_file_traversal(tmp_path: Path):

@@ -16,8 +16,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents.base import AgentConfig, Priority, TriggerType
-from agents.telemetry import TelemetryAgent, KNOWN_AGENTS
-
+from agents.telemetry import KNOWN_AGENTS, TelemetryAgent
 
 # ── Helpers ───────────────────────────────────────────────────────────
 

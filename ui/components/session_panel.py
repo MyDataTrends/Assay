@@ -7,11 +7,11 @@ Renders the left sidebar context:
   - Recent queries (last 5)
   - Session info
 """
+
 import streamlit as st
-from typing import List, Optional
 
 
-def render_session_panel(ctx, saved_workflows: Optional[List[dict]] = None):
+def render_session_panel(ctx, saved_workflows: list[dict] | None = None):
     """
     Render the sidebar session/context panel.
 

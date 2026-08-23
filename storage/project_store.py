@@ -21,10 +21,10 @@ import json
 import os
 import re
 import uuid
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from utils.logging import get_logger
 from utils.security import secure_join
@@ -49,15 +49,15 @@ class Project:
     project_id: str
     name: str
     created_at: str = field(default_factory=lambda: datetime.now().isoformat())
-    datasets: List[str] = field(default_factory=list)
-    artifacts: List[Dict[str, Any]] = field(default_factory=list)
-    confound_tags: List[Dict[str, Any]] = field(default_factory=list)
+    datasets: list[str] = field(default_factory=list)
+    artifacts: list[dict[str, Any]] = field(default_factory=list)
+    confound_tags: list[dict[str, Any]] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "Project":
+    def from_dict(cls, data: dict[str, Any]) -> Project:
         return cls(
             project_id=data["project_id"],
             name=data.get("name", data["project_id"]),
@@ -71,7 +71,7 @@ class Project:
 class ProjectStore:
     """CRUD for projects and their artifacts on the local filesystem."""
 
-    def __init__(self, base_dir: Optional[Path] = None):
+    def __init__(self, base_dir: Path | None = None):
         self.base_dir = Path(base_dir) if base_dir else _projects_root()
         self.base_dir.mkdir(parents=True, exist_ok=True)
 
@@ -95,7 +95,7 @@ class ProjectStore:
     def load(self, project_id: str) -> Project:
         """Load a project manifest. Raises FileNotFoundError if absent."""
         path = self._manifest_path(project_id)
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return Project.from_dict(json.load(f))
 
     def save(self, project: Project) -> None:
@@ -105,12 +105,12 @@ class ProjectStore:
         with open(path, "w", encoding="utf-8") as f:
             json.dump(project.to_dict(), f, indent=2, default=str)
 
-    def list_projects(self) -> List[Dict[str, Any]]:
+    def list_projects(self) -> list[dict[str, Any]]:
         """List all projects (id, name, created_at, artifact count), newest first."""
         projects = []
         for manifest in sorted(self.base_dir.glob("*/manifest.json")):
             try:
-                with open(manifest, "r", encoding="utf-8") as f:
+                with open(manifest, encoding="utf-8") as f:
                     data = json.load(f)
                 projects.append({
                     "project_id": data["project_id"],
@@ -129,8 +129,8 @@ class ProjectStore:
         project_id: str,
         artifact_type: str,
         name: str,
-        payload: Dict[str, Any],
-        dataset: Optional[str] = None,
+        payload: dict[str, Any],
+        dataset: str | None = None,
     ) -> str:
         """Store an artifact payload and register it in the manifest.
 
@@ -159,20 +159,20 @@ class ProjectStore:
         logger.info(f"Added artifact {artifact_id} to project {project_id}")
         return artifact_id
 
-    def list_artifacts(self, project_id: str) -> List[Dict[str, Any]]:
+    def list_artifacts(self, project_id: str) -> list[dict[str, Any]]:
         """List artifact manifest entries, newest first."""
         project = self.load(project_id)
         return sorted(project.artifacts, key=lambda a: a.get("created_at", ""), reverse=True)
 
-    def load_artifact(self, project_id: str, artifact_id: str) -> Dict[str, Any]:
+    def load_artifact(self, project_id: str, artifact_id: str) -> dict[str, Any]:
         """Load a stored artifact payload by id."""
         artifact_dir = secure_join(self._project_dir(project_id), "artifacts")
         path = secure_join(artifact_dir, f"{artifact_id}.json")
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
 
 
-_store: Optional[ProjectStore] = None
+_store: ProjectStore | None = None
 
 
 def get_project_store() -> ProjectStore:

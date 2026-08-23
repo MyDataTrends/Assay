@@ -1,8 +1,8 @@
+import json
 import os
 import sqlite3
-import json
 from datetime import datetime
-from typing import Any, Dict, Optional, List
+from typing import Any
 
 import boto3
 
@@ -34,7 +34,7 @@ def init_db() -> None:
         )
 
 
-def record_session(run_id: str, params: Optional[Dict[str, Any]], result: Optional[Dict[str, Any]]) -> None:
+def record_session(run_id: str, params: dict[str, Any] | None, result: dict[str, Any] | None) -> None:
     """Persist session details to Dynamo or local SQLite."""
     if TABLE_NAME:
         _table().update_item(
@@ -56,7 +56,7 @@ def record_session(run_id: str, params: Optional[Dict[str, Any]], result: Option
         )
 
 
-def list_sessions(limit: int = 20) -> List[Dict[str, Any]]:
+def list_sessions(limit: int = 20) -> list[dict[str, Any]]:
     """Return recent session ids."""
     if TABLE_NAME:
         resp = _table().scan()
@@ -72,7 +72,7 @@ def list_sessions(limit: int = 20) -> List[Dict[str, Any]]:
         return [dict(row) for row in cur.fetchall()]
 
 
-def get_session(run_id: str) -> Optional[Dict[str, Any]]:
+def get_session(run_id: str) -> dict[str, Any] | None:
     """Retrieve a stored session by id."""
     if TABLE_NAME:
         resp = _table().get_item(Key={"run_id": run_id})
@@ -84,7 +84,7 @@ def get_session(run_id: str) -> Optional[Dict[str, Any]]:
         return dict(row) if row else None
 
 
-def save_run_to_dynamo(run_metadata: Dict[str, Any]) -> None:
+def save_run_to_dynamo(run_metadata: dict[str, Any]) -> None:
     """Save run metadata to the Dynamo table."""
     if not TABLE_NAME:
         raise RuntimeError("DYNAMO_SESSIONS_TABLE not configured")
@@ -100,7 +100,7 @@ def save_run_to_dynamo(run_metadata: Dict[str, Any]) -> None:
     )
 
 
-def get_run_by_id(run_id: str) -> Optional[Dict[str, Any]]:
+def get_run_by_id(run_id: str) -> dict[str, Any] | None:
     """Fetch run metadata from the Dynamo table."""
     if not TABLE_NAME:
         return None

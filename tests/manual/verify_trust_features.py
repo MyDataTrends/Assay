@@ -1,16 +1,17 @@
 
-import sys
-import os
-import pandas as pd
 import logging
+import os
+import sys
+
+import pandas as pd
 
 try:
-    from orchestration import classify_intent, Intent
+    from orchestration import Intent, classify_intent
     from orchestration.cascade_planner import CascadePlanner
 except ImportError:
     # Handle module import path (repo root is two levels up from tests/manual)
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
-    from orchestration import classify_intent, Intent
+    from orchestration import Intent, classify_intent
     from orchestration.cascade_planner import CascadePlanner
 
 # Setup logging

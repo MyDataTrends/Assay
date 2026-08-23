@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import json
-from utils.logging import configure_logging, get_logger
 import os
 import re
-import sqlite3
 import smtplib
+import sqlite3
 from datetime import datetime
 from email.message import EmailMessage
-from typing import Any, Dict, List
-from config import sns_client, ENABLE_RECIPES, get_int
+from typing import Any
 
+from config import ENABLE_RECIPES, get_int, sns_client
+from utils.logging import configure_logging, get_logger
 
 DB_PATH = os.getenv("ACTION_DB_PATH", "action_log.db")
 
@@ -26,7 +26,7 @@ def _parse_confidence(confidence: str) -> int:
     return int(match.group(1)) if match else 0
 
 
-def execute_actions(result: Dict[str, Any]) -> List[str]:
+def execute_actions(result: dict[str, Any]) -> list[str]:
     """Send a notification and store ``result`` in a SQLite DB.
 
     Parameters
@@ -40,7 +40,7 @@ def execute_actions(result: Dict[str, Any]) -> List[str]:
         A list of actions performed.
     """
 
-    actions: List[str] = []
+    actions: list[str] = []
 
     predictions = result.get("predictions", [])
     message = f"Generated {len(predictions)} predictions."
@@ -63,9 +63,9 @@ def execute_actions(result: Dict[str, Any]) -> List[str]:
     if ENABLE_RECIPES:
         try:
             from agent_recipes import (
-                suggest_reorder,
-                send_anomaly_alert,
                 request_role_review,
+                send_anomaly_alert,
+                suggest_reorder,
             )
 
             prev_mae = result.get("prev_mae")
@@ -119,7 +119,7 @@ def _send_notification(message: str) -> None:
     logger.info("Notification: %s", message)
 
 
-def _record_result(result: Dict[str, Any]) -> None:
+def _record_result(result: dict[str, Any]) -> None:
     """Write the result to a local SQLite database for demo purposes."""
 
     try:
@@ -136,7 +136,7 @@ def _record_result(result: Dict[str, Any]) -> None:
         logger.error("Failed to record result: %s", exc)
 
 
-def _publish_sns(predictions: List[Any], confidence: Any, actions: List[str]) -> bool:
+def _publish_sns(predictions: list[Any], confidence: Any, actions: list[str]) -> bool:
     """Publish a summary of ``predictions`` to an SNS topic if configured.
 
     Returns

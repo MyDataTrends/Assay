@@ -1,5 +1,5 @@
 import re
-import numpy as np
+
 import pandas as pd
 from rapidfuzz import process
 
@@ -151,9 +151,10 @@ def standardize_complex_types(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-from typing import Any, List, Dict
+from typing import Any
 
-def find_table_data(data: Any) -> List[Dict]:
+
+def find_table_data(data: Any) -> list[dict]:
     """
     Recursively search for the largest list of dictionaries in a JSON structure.
     This allows automatic extraction of data from nested API responses without

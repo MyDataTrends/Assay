@@ -6,21 +6,18 @@ Handles:
 - Managing the active model
 - Providing access to model instances
 """
-import os
 import json
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional, Any
-from dataclasses import asdict
 
 from llm_manager.providers.base import (
-    ModelInfo, 
-    ProviderType, 
-    LLMProvider,
-    KNOWN_MODELS, 
     DOWNLOADABLE_MODELS,
+    KNOWN_MODELS,
+    LLMProvider,
+    ModelInfo,
+    ProviderType,
 )
-from llm_manager.scanner import scan_for_local_models, check_ollama_models
+from llm_manager.scanner import check_ollama_models, scan_for_local_models
 
 logger = logging.getLogger(__name__)
 
@@ -50,9 +47,9 @@ class ModelRegistry:
         if self._initialized:
             return
         
-        self._models: Dict[str, ModelInfo] = {}
-        self._active_model_id: Optional[str] = None
-        self._active_provider: Optional[LLMProvider] = None
+        self._models: dict[str, ModelInfo] = {}
+        self._active_model_id: str | None = None
+        self._active_provider: LLMProvider | None = None
         self.n_gpu_layers: int = 0
         self._initialized = True
         
@@ -88,7 +85,7 @@ class ModelRegistry:
         except Exception as e:
             logger.warning(f"Failed to save LLM config: {e}")
     
-    def scan_local_models(self, additional_paths: Optional[List[Path]] = None) -> int:
+    def scan_local_models(self, additional_paths: list[Path] | None = None) -> int:
         """
         Scan for local models and add them to registry.
         
@@ -121,26 +118,26 @@ class ModelRegistry:
             return True
         return False
     
-    def get_model(self, model_id: str) -> Optional[ModelInfo]:
+    def get_model(self, model_id: str) -> ModelInfo | None:
         """Get model info by ID."""
         return self._models.get(model_id)
     
-    def get_all_models(self) -> List[ModelInfo]:
+    def get_all_models(self) -> list[ModelInfo]:
         """Get all registered models."""
         return list(self._models.values())
     
-    def get_local_models(self) -> List[ModelInfo]:
+    def get_local_models(self) -> list[ModelInfo]:
         """Get only local models."""
         return [m for m in self._models.values() if m.provider_type == ProviderType.LOCAL]
     
-    def get_cloud_models(self) -> List[ModelInfo]:
+    def get_cloud_models(self) -> list[ModelInfo]:
         """Get only cloud API models."""
         return [m for m in self._models.values() if m.provider_type in (
             ProviderType.OPENAI, 
             ProviderType.ANTHROPIC,
         )]
     
-    def get_ollama_models(self) -> List[ModelInfo]:
+    def get_ollama_models(self) -> list[ModelInfo]:
         """Get Ollama models."""
         return [m for m in self._models.values() if m.provider_type == ProviderType.OLLAMA]
     
@@ -167,13 +164,13 @@ class ModelRegistry:
         logger.info(f"Active model set to: {model_id}")
         return True
     
-    def get_active_model(self) -> Optional[ModelInfo]:
+    def get_active_model(self) -> ModelInfo | None:
         """Get the currently active model info (doesn't load the model)."""
         if self._active_model_id:
             return self._models.get(self._active_model_id)
         return None
     
-    def get_active_provider(self, auto_load: bool = False) -> Optional[LLMProvider]:
+    def get_active_provider(self, auto_load: bool = False) -> LLMProvider | None:
         """
         Get the active provider instance.
         
@@ -197,7 +194,7 @@ class ModelRegistry:
         # Auto-load requested - this can crash!
         return self.load_active_model()
     
-    def load_active_model(self) -> Optional[LLMProvider]:
+    def load_active_model(self) -> LLMProvider | None:
         """
         Explicitly load the active model.
         
@@ -243,7 +240,7 @@ class ModelRegistry:
             logger.error(f"Exception loading model {model_info.name}: {e}")
             return None
     
-    def _create_provider(self, model_info: ModelInfo) -> Optional[LLMProvider]:
+    def _create_provider(self, model_info: ModelInfo) -> LLMProvider | None:
         """Create a provider instance for a model."""
         try:
             if model_info.provider_type == ProviderType.LOCAL:
@@ -273,13 +270,13 @@ class ModelRegistry:
             logger.error(f"Failed to create provider: {e}")
             return None
     
-    def get_downloadable_models(self) -> Dict[str, Dict]:
+    def get_downloadable_models(self) -> dict[str, dict]:
         """Get list of models available for download."""
         return DOWNLOADABLE_MODELS
 
 
 # Convenience functions
-_registry: Optional[ModelRegistry] = None
+_registry: ModelRegistry | None = None
 
 
 def get_registry() -> ModelRegistry:
@@ -290,12 +287,12 @@ def get_registry() -> ModelRegistry:
     return _registry
 
 
-def get_available_models() -> List[ModelInfo]:
+def get_available_models() -> list[ModelInfo]:
     """Get all available models."""
     return get_registry().get_all_models()
 
 
-def get_active_model() -> Optional[ModelInfo]:
+def get_active_model() -> ModelInfo | None:
     """Get the currently active model."""
     return get_registry().get_active_model()
 
@@ -305,6 +302,6 @@ def set_active_model(model_id: str) -> bool:
     return get_registry().set_active_model(model_id)
 
 
-def scan_models(additional_paths: Optional[List[Path]] = None) -> int:
+def scan_models(additional_paths: list[Path] | None = None) -> int:
     """Scan for local models."""
     return get_registry().scan_local_models(additional_paths)

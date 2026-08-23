@@ -16,7 +16,6 @@ import pytest
 from agents.base import AgentConfig, Priority, TriggerType
 from agents.marketing import MarketingAgent
 
-
 # ── Fixtures ──────────────────────────────────────────────────────────
 
 

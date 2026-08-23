@@ -1,5 +1,6 @@
 """Quick GPU verification script."""
 import sys
+
 print("Testing llama-cpp-python GPU support...")
 
 try:

@@ -1,5 +1,6 @@
-import os
 import logging
+import os
+
 N_JOBS = int(os.getenv("ML_N_JOBS", "-1"))
 import numpy as np
 import pandas as pd
@@ -212,9 +213,9 @@ def select_best_model(X, y, task: str = "regression"):
     if ALLOW_FULL_COMPARE_MODELS:
         try:
             if task == "classification":
-                from pycaret.classification import setup, compare_models, add_metric
+                from pycaret.classification import add_metric, compare_models, setup
             else:
-                from pycaret.regression import setup, compare_models, add_metric
+                from pycaret.regression import add_metric, compare_models, setup
         except Exception:  # pragma: no cover - optional dependency
             setup = compare_models = add_metric = None
     else:  # pragma: no cover - feature flag disabled
@@ -273,8 +274,8 @@ def run_regression(X: pd.DataFrame, y: pd.Series, test_size: float = 0.2) -> dic
         Dict with model, predictions, and honest test metrics
     """
     from sklearn.ensemble import RandomForestRegressor
-    from sklearn.model_selection import train_test_split
     from sklearn.metrics import mean_absolute_error
+    from sklearn.model_selection import train_test_split
     
     # Honest train/test split
     if len(X) >= 10:

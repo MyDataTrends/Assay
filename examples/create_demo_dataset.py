@@ -4,8 +4,9 @@ This dataset simulates a retail store's transaction data with geographic
 identifiers that can be enriched with demographic data.
 """
 
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 
 # Create a realistic retail sales dataset
 data = {
@@ -42,6 +43,7 @@ df["total_price"] = df["total_price"].round(2)
 
 # Add some realistic variation
 import random
+
 random.seed(42)
 df["discount"] = [round(random.choice([0, 0, 0, 0.1, 0.15, 0.2]) * 100, 0) for _ in range(100)]
 df["online_order"] = [random.choice([True, False]) for _ in range(100)]

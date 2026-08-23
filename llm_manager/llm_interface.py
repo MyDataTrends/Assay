@@ -9,7 +9,7 @@ Provides a unified interface that:
 This allows gradual migration from the old LLM loading pattern.
 """
 import logging
-from typing import Optional, List, Dict, Any
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -97,6 +97,7 @@ def get_llm_completion(
     # Fallback: If we still don't have a result (either no active model, or it failed)
     try:
         from pathlib import Path
+
         from llm_manager.subprocess_manager import get_llm_subprocess
         
         model_dir = Path(__file__).resolve().parents[1] / "adm" / "llm_backends" / "local_model"
@@ -116,7 +117,7 @@ def get_llm_completion(
 
 
 def get_llm_chat(
-    messages: List[Dict[str, str]],
+    messages: list[dict[str, str]],
     max_tokens: int = 512,
     temperature: float = 0.7,
     **kwargs
@@ -236,7 +237,7 @@ Provide a clear, concise analysis based on the data:"""
     return get_llm_completion(prompt, max_tokens=1024, temperature=0.3)
 
 
-def suggest_visualizations(df) -> List[Dict[str, Any]]:
+def suggest_visualizations(df) -> list[dict[str, Any]]:
     """
     Use LLM to suggest visualizations for a dataset.
     
@@ -247,7 +248,7 @@ def suggest_visualizations(df) -> List[Dict[str, Any]]:
     
     columns = df.columns.tolist()
     dtypes = df.dtypes.to_dict()
-    dtype_str = ", ".join(f"{col}: {str(dtype)}" for col, dtype in dtypes.items())
+    dtype_str = ", ".join(f"{col}: {dtype!s}" for col, dtype in dtypes.items())
 
     try:
         sample_data = df.head(3).to_string(index=False)
@@ -311,7 +312,7 @@ JSON:"""
             if parsed:
                 return parsed
         
-        logger.warning(f"suggest_visualizations: Could not parse JSON from response")
+        logger.warning("suggest_visualizations: Could not parse JSON from response")
         return []
         
     except Exception as e:

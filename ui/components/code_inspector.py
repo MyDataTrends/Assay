@@ -4,14 +4,14 @@ Code Inspector Component.
 "Show your work" expandable section.
 Renders Python, SQL, and model details in a tabbed expander with copy/download.
 """
+
 import streamlit as st
-from typing import Optional
 
 
 def render_code_inspector(
-    code: Optional[str] = None,
-    sql: Optional[str] = None,
-    model_details: Optional[dict] = None,
+    code: str | None = None,
+    sql: str | None = None,
+    model_details: dict | None = None,
     label: str = "Show your work",
 ):
     """

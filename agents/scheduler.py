@@ -7,14 +7,15 @@ Capabilities:
 - Persist schedules to local JSON/DB
 - Trigger Email/PDF delivery
 """
-import time
-import threading
-import schedule
-import logging
 import json
-from pathlib import Path
+import logging
+import threading
+import time
 from datetime import datetime
-from typing import Dict, Any, List
+from pathlib import Path
+from typing import Any
+
+import schedule
 
 logger = logging.getLogger(__name__)
 
@@ -32,20 +33,20 @@ class SchedulerAgent:
             return
 
         try:
-            with open(self.storage_path, 'r') as f:
+            with open(self.storage_path) as f:
                 data = json.load(f)
                 for job_data in data:
                     self.add_job(job_data, save=False)
         except Exception as e:
             logger.error(f"Failed to load schedules: {e}")
 
-    def _save_schedules(self, jobs_data: List[Dict]):
+    def _save_schedules(self, jobs_data: list[dict]):
         """Persist schedules to disk."""
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.storage_path, 'w') as f:
             json.dump(jobs_data, f, indent=2)
 
-    def add_job(self, job_config: Dict[str, Any], save: bool = True):
+    def add_job(self, job_config: dict[str, Any], save: bool = True):
         """
         Add a new job to the scheduler.
         
@@ -71,7 +72,7 @@ class SchedulerAgent:
         if save:
             self._save_schedules(self.jobs)
 
-    def _schedule_job(self, job: Dict[str, Any]):
+    def _schedule_job(self, job: dict[str, Any]):
         """Register the job with the schedule library."""
         try:
             freq = job.get("frequency", "daily")
@@ -94,11 +95,12 @@ class SchedulerAgent:
         except Exception as e:
             logger.error(f"Failed to schedule job {job['name']}: {e}")
 
-    def _execute_job(self, job: Dict[str, Any]):
+    def _execute_job(self, job: dict[str, Any]):
         """Execute the analysis job."""
         logger.info(f"Executing job: {job['name']}")
         try:
             import pandas as pd
+
             from orchestration.cascade_planner import CascadePlanner
             from ui.chat_logic import generate_natural_answer
             
@@ -179,7 +181,7 @@ class SchedulerAgent:
         except Exception as e:
             logger.error(f"Job execution failed: {e}")
 
-    def list_jobs(self) -> List[Dict]:
+    def list_jobs(self) -> list[dict]:
         return self.jobs
 
     def start(self):

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import time
-from typing import Any, Dict
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from sklearn.feature_selection import mutual_info_classif
-from sklearn.linear_model import Ridge, LogisticRegression
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.metrics import (
     accuracy_score,
     log_loss,
@@ -55,7 +55,7 @@ def run_baseline(
     time_budget_s: int = MODEL_TIME_BUDGET_SECONDS,
     sample_rows: int = MAX_ROWS_FIRST_PASS,
     max_features: int = MAX_FEATURES_FIRST_PASS,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Run a simple baseline model under resource constraints."""
     start = time.time()
     timed_out = False

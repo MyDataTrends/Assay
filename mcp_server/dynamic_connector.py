@@ -10,13 +10,14 @@ When no matching API is found in the registry, this module:
 This enables Assay to autonomously connect to NEW APIs without 
 manual connector development.
 """
-import re
+import json
 import logging
-import requests
-from typing import Dict, Any, Optional, Tuple
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
-import json
+from typing import Any, Optional
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +32,7 @@ class GeneratedConnector:
     auth_type: str = "unknown"
     generated_at: str = field(default_factory=lambda: datetime.now().isoformat())
     validated: bool = False
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class DocParser:
@@ -47,7 +48,7 @@ class DocParser:
     def __init__(self, max_content_length: int = 50000):
         self.max_content_length = max_content_length
     
-    def fetch_docs(self, url: str) -> Tuple[str, str]:
+    def fetch_docs(self, url: str) -> tuple[str, str]:
         """
         Fetch documentation from URL.
         
@@ -72,7 +73,7 @@ class DocParser:
             logger.error(f"Failed to fetch docs from {url}: {e}")
             raise ValueError(f"Could not fetch documentation: {e}")
     
-    def parse_openapi(self, content: str) -> Dict[str, Any]:
+    def parse_openapi(self, content: str) -> dict[str, Any]:
         """Parse OpenAPI/Swagger specification."""
         try:
             spec = json.loads(content)
@@ -126,9 +127,8 @@ class DocParser:
         
         return parsed
     
-    def parse_html_docs(self, content: str, url: str) -> Dict[str, Any]:
+    def parse_html_docs(self, content: str, url: str) -> dict[str, Any]:
         """Extract API information from HTML documentation."""
-        from html.parser import HTMLParser
         
         # Simple extraction - look for common patterns
         text_content = re.sub(r'<[^>]+>', ' ', content)
@@ -165,7 +165,7 @@ class DocParser:
             "raw_content": text_content[:10000],  # For LLM context
         }
     
-    def parse(self, url: str) -> Dict[str, Any]:
+    def parse(self, url: str) -> dict[str, Any]:
         """
         Fetch and parse documentation from URL.
         
@@ -257,7 +257,7 @@ class {class_name}Connector:
     {custom_methods}
 '''
     
-    def generate(self, parsed_docs: Dict[str, Any]) -> str:
+    def generate(self, parsed_docs: dict[str, Any]) -> str:
         """
         Generate connector code from parsed documentation.
         
@@ -358,7 +358,7 @@ class SandboxExecutor:
     def __init__(self):
         self._connector_cache = {}
     
-    def execute(self, code: str) -> Tuple[bool, Any, Optional[str]]:
+    def execute(self, code: str) -> tuple[bool, Any, str | None]:
         """
         Execute generated connector code.
         
@@ -369,9 +369,10 @@ class SandboxExecutor:
             Tuple of (success, connector_class or None, error_message or None)
         """
         # Pre-import allowed modules
-        import requests
+        from typing import Any
+
         import pandas as pd
-        from typing import Dict, Any, Optional, List
+        import requests
         
         # Create a safe import function that only allows specific modules
         def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -450,10 +451,10 @@ class SandboxExecutor:
         restricted_globals['requests'] = requests
         restricted_globals['pd'] = pd
         restricted_globals['pandas'] = pd
-        restricted_globals['Dict'] = Dict
+        restricted_globals['Dict'] = dict
         restricted_globals['Any'] = Any
         restricted_globals['Optional'] = Optional
-        restricted_globals['List'] = List
+        restricted_globals['List'] = list
         
         local_namespace = {}
         
@@ -476,7 +477,7 @@ class SandboxExecutor:
             logger.error(f"Execution error: {e}")
             return False, None, f"Execution error: {e}"
     
-    def test_connector(self, connector_class, api_key: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    def test_connector(self, connector_class, api_key: str | None = None) -> tuple[bool, str | None]:
         """
         Test that a connector can be instantiated and has expected methods.
         
@@ -515,12 +516,12 @@ class DynamicConnectorManager:
         self.doc_parser = DocParser()
         self.generator = ConnectorGenerator()
         self.executor = SandboxExecutor()
-        self._cache: Dict[str, GeneratedConnector] = {}
+        self._cache: dict[str, GeneratedConnector] = {}
     
     def generate_connector(
         self, 
         docs_url: str,
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
         force_regenerate: bool = False
     ) -> GeneratedConnector:
         """
@@ -587,8 +588,8 @@ class DynamicConnectorManager:
     def get_connector_instance(
         self,
         docs_url: str,
-        api_key: Optional[str] = None
-    ) -> Optional[Any]:
+        api_key: str | None = None
+    ) -> Any | None:
         """
         Get a ready-to-use connector instance.
         
@@ -614,7 +615,7 @@ class DynamicConnectorManager:
 
 
 # Global manager instance
-_manager: Optional[DynamicConnectorManager] = None
+_manager: DynamicConnectorManager | None = None
 
 
 def get_connector_manager() -> DynamicConnectorManager:
@@ -625,7 +626,7 @@ def get_connector_manager() -> DynamicConnectorManager:
     return _manager
 
 
-def generate_connector_from_docs(docs_url: str, api_key: Optional[str] = None) -> GeneratedConnector:
+def generate_connector_from_docs(docs_url: str, api_key: str | None = None) -> GeneratedConnector:
     """
     Convenience function to generate a connector from documentation URL.
     

@@ -1,10 +1,10 @@
 """Modeling utilities and analyzer registry."""
 
-from .analyzers.regression import RegressionAnalyzer
+from .analyzers.anomaly import AnomalyAnalyzer
 from .analyzers.classification import ClassificationAnalyzer
 from .analyzers.cluster import ClusterAnalyzer
-from .analyzers.anomaly import AnomalyAnalyzer
 from .analyzers.descriptive import DescriptiveAnalyzer
+from .analyzers.regression import RegressionAnalyzer
 
 REGISTRY = {
     "RegressionAnalyzer": RegressionAnalyzer,

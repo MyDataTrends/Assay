@@ -2,11 +2,12 @@
 Tests for the Advocate agent.
 """
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
+import pytest
+
+from agents.advocate import ISSUE_TYPES, AdvocateAgent
 from agents.base import AgentConfig, Priority
-from agents.advocate import AdvocateAgent, ISSUE_TYPES
 
 
 class TestAdvocateAgent:

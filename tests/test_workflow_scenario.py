@@ -7,15 +7,17 @@ Simulates a user session:
 3. Visualize data (Charts)
 4. Verify session state
 """
-import pytest
 import asyncio
-import pandas as pd
-import tempfile
-import os
 import logging
+import os
+import tempfile
+
+import pandas as pd
+import pytest
+
 from mcp_server.session import SessionManager
-from mcp_server.tools.connectors import ConnectFileTool
 from mcp_server.tools.analysis import DescribeDatasetTool, DetectAnomaliesTool
+from mcp_server.tools.connectors import ConnectFileTool
 from mcp_server.tools.visualization import CreateChartTool, SuggestVisualizationsTool
 
 # Configure logging to see what's happening

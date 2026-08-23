@@ -2,9 +2,10 @@
 Tests for the Engineer agent.
 """
 
-import pytest
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 from agents.base import AgentConfig, Priority
 from agents.engineer import EngineerAgent

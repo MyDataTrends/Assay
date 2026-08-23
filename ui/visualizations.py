@@ -1,6 +1,6 @@
-import streamlit as st
 # import matplotlib.pyplot as plt - moved to functions
 import pandas as pd
+import streamlit as st
 
 
 def generate_bar_chart(data: pd.DataFrame):

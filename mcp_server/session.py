@@ -5,12 +5,12 @@ Handles session state for multi-step MCP workflows, including
 dataset storage, workflow tracking, and conversation history.
 """
 
-import uuid
 import logging
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, TYPE_CHECKING
 from threading import Lock
+from typing import TYPE_CHECKING, Any, Optional
 
 # Lazy import for pandas - only import when actually needed
 if TYPE_CHECKING:
@@ -33,32 +33,32 @@ class MCPSession:
     last_accessed: datetime = field(default_factory=datetime.utcnow)
     
     # User identification
-    user_id: Optional[str] = None
+    user_id: str | None = None
     
     # Loaded datasets (dataset_id -> DataFrame)
-    datasets: Dict[str, "pd.DataFrame"] = field(default_factory=dict)
-    dataset_metadata: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    datasets: dict[str, "pd.DataFrame"] = field(default_factory=dict)
+    dataset_metadata: dict[str, dict[str, Any]] = field(default_factory=dict)
     
     # Active data source connections
-    connections: Dict[str, Any] = field(default_factory=dict)
+    connections: dict[str, Any] = field(default_factory=dict)
     
     # Active workflows (workflow_id -> WorkflowManager)
-    workflows: Dict[str, Any] = field(default_factory=dict)
+    workflows: dict[str, Any] = field(default_factory=dict)
     
     # Generated charts (chart_id -> chart data)
-    charts: Dict[str, Any] = field(default_factory=dict)
+    charts: dict[str, Any] = field(default_factory=dict)
     
     # Trained models (model_id -> model info)
-    models: Dict[str, Any] = field(default_factory=dict)
+    models: dict[str, Any] = field(default_factory=dict)
     
     # Conversation history for context
-    conversation_history: List[Dict[str, Any]] = field(default_factory=list)
+    conversation_history: list[dict[str, Any]] = field(default_factory=list)
     
     # Tool call history
-    tool_calls: List[Dict[str, Any]] = field(default_factory=list)
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
     
     # Session metadata
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     
     def touch(self) -> None:
         """Update last accessed timestamp."""
@@ -73,7 +73,7 @@ class MCPSession:
         self, 
         dataset_id: str, 
         df: "pd.DataFrame",
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: dict[str, Any] | None = None
     ) -> None:
         """Add a dataset to the session."""
         self.datasets[dataset_id] = df
@@ -90,7 +90,7 @@ class MCPSession:
         self.touch()
         return self.datasets.get(dataset_id)
     
-    def list_datasets(self) -> List[Dict[str, Any]]:
+    def list_datasets(self) -> list[dict[str, Any]]:
         """List all datasets in this session."""
         result = []
         for dataset_id, meta in self.dataset_metadata.items():
@@ -100,7 +100,7 @@ class MCPSession:
             })
         return result
     
-    def add_connection(self, connection_id: str, connection: Any, metadata: Dict[str, Any]) -> None:
+    def add_connection(self, connection_id: str, connection: Any, metadata: dict[str, Any]) -> None:
         """Add a data source connection."""
         self.connections[connection_id] = {
             "connection": connection,
@@ -109,13 +109,13 @@ class MCPSession:
         }
         self.touch()
     
-    def get_connection(self, connection_id: str) -> Optional[Any]:
+    def get_connection(self, connection_id: str) -> Any | None:
         """Get a connection by ID."""
         self.touch()
         conn_info = self.connections.get(connection_id)
         return conn_info["connection"] if conn_info else None
     
-    def add_chart(self, chart_id: str, chart_data: Any, metadata: Dict[str, Any]) -> None:
+    def add_chart(self, chart_id: str, chart_data: Any, metadata: dict[str, Any]) -> None:
         """Add a generated chart."""
         self.charts[chart_id] = {
             "data": chart_data,
@@ -124,7 +124,7 @@ class MCPSession:
         }
         self.touch()
     
-    def add_model(self, model_id: str, model: Any, metadata: Dict[str, Any]) -> None:
+    def add_model(self, model_id: str, model: Any, metadata: dict[str, Any]) -> None:
         """Add a trained model."""
         self.models[model_id] = {
             "model": model,
@@ -136,11 +136,11 @@ class MCPSession:
     def log_tool_call(
         self, 
         tool_name: str, 
-        arguments: Dict[str, Any],
+        arguments: dict[str, Any],
         result: Any,
         duration_ms: float,
         success: bool,
-        error: Optional[str] = None
+        error: str | None = None
     ) -> None:
         """Log a tool call for auditing."""
         self.tool_calls.append({
@@ -163,7 +163,7 @@ class MCPSession:
         })
         self.touch()
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize session to dictionary (for status/inspection)."""
         return {
             "session_id": self.session_id,
@@ -191,12 +191,12 @@ class SessionManager:
     """
     
     def __init__(self, max_sessions: int = 10, session_timeout: int = 3600):
-        self._sessions: Dict[str, MCPSession] = {}
+        self._sessions: dict[str, MCPSession] = {}
         self._lock = Lock()
         self.max_sessions = max_sessions
         self.session_timeout = session_timeout
     
-    def create_session(self, user_id: Optional[str] = None) -> MCPSession:
+    def create_session(self, user_id: str | None = None) -> MCPSession:
         """Create a new session."""
         with self._lock:
             # Clean expired sessions first
@@ -217,7 +217,7 @@ class SessionManager:
             logger.info(f"Created session {session.session_id}")
             return session
     
-    def get_session(self, session_id: str) -> Optional[MCPSession]:
+    def get_session(self, session_id: str) -> MCPSession | None:
         """Get a session by ID."""
         with self._lock:
             session = self._sessions.get(session_id)
@@ -231,8 +231,8 @@ class SessionManager:
     
     def get_or_create_session(
         self, 
-        session_id: Optional[str] = None,
-        user_id: Optional[str] = None
+        session_id: str | None = None,
+        user_id: str | None = None
     ) -> MCPSession:
         """Get existing session or create new one.
         
@@ -269,7 +269,7 @@ class SessionManager:
                 return True
             return False
     
-    def list_sessions(self) -> List[Dict[str, Any]]:
+    def list_sessions(self) -> list[dict[str, Any]]:
         """List all active sessions."""
         with self._lock:
             self._cleanup_expired()
@@ -292,7 +292,7 @@ class SessionManager:
         with self._lock:
             return len(self._sessions)
     
-    def get_last_session(self) -> Optional[MCPSession]:
+    def get_last_session(self) -> MCPSession | None:
         """Get the most recently accessed session."""
         with self._lock:
             if not self._sessions:
@@ -301,7 +301,7 @@ class SessionManager:
 
 
 # Global session manager instance
-_session_manager: Optional[SessionManager] = None
+_session_manager: SessionManager | None = None
 
 
 def get_session_manager() -> SessionManager:

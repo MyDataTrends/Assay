@@ -6,29 +6,26 @@ Provides tools for:
 - Managing API credentials securely
 - Routing queries to appropriate data sources
 """
-import os
 import logging
-from typing import Dict, List, Any, Optional
+import os
+from typing import Any
+
+from mcp_server.api_registry import (
+    get_all_apis,
+    get_api,
+    get_auth_instructions,
+    search_apis_by_query,
+)
+from mcp_server.credential_manager import (
+    CredentialManager,
+)
 
 from . import (
     BaseTool,
     ToolCategory,
     ToolParameter,
-    register_category,
-    success_response,
     error_response,
-)
-
-from mcp_server.api_registry import (
-    API_REGISTRY,
-    get_api,
-    get_all_apis,
-    search_apis_by_query,
-    get_auth_instructions,
-)
-from mcp_server.credential_manager import (
-    CredentialManager,
-    get_or_prompt_credential,
+    success_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,7 +63,7 @@ class SearchDataSourcesTool(BaseTool):
     category = "api_discovery"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "query", "string",
@@ -81,7 +78,7 @@ class SearchDataSourcesTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         query = arguments.get("query", "")
         limit = arguments.get("limit", 5)
         
@@ -161,7 +158,7 @@ class ListAvailableAPIsTool(BaseTool):
     category = "api_discovery"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "category", "string",
@@ -176,7 +173,7 @@ class ListAvailableAPIsTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         apis = get_all_apis()
         
         results = []
@@ -216,7 +213,7 @@ class GetAPIAuthInfoTool(BaseTool):
     category = "api_discovery"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "api_id", "string",
@@ -226,7 +223,7 @@ class GetAPIAuthInfoTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         api_id = arguments.get("api_id", "")
         
         info = get_auth_instructions(api_id)
@@ -248,7 +245,7 @@ class StoreAPICredentialTool(BaseTool):
     category = "api_discovery"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "api_id", "string",
@@ -270,7 +267,7 @@ class StoreAPICredentialTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         api_id = arguments.get("api_id", "")
         api_key = arguments.get("api_key", "")
         master_password = arguments.get("master_password", "")
@@ -308,10 +305,10 @@ class CheckAPICredentialsTool(BaseTool):
     category = "api_discovery"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         cred_mgr = CredentialManager()
         stored_creds = {c["api_id"] for c in cred_mgr.list_credentials()}
         
@@ -374,7 +371,7 @@ class RouteQueryToAPITool(BaseTool):
     category = "api_discovery"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "query", "string",
@@ -388,7 +385,7 @@ class RouteQueryToAPITool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         query = arguments.get("query", "")
         master_password = arguments.get("master_password")
         
@@ -397,7 +394,7 @@ class RouteQueryToAPITool(BaseTool):
         
         # Use semantic search to find matching APIs
         try:
-            from mcp_server.semantic_router import semantic_search_apis, get_router
+            from mcp_server.semantic_router import semantic_search_apis
             api_matches = semantic_search_apis(query, top_k=5)
         except Exception as e:
             logger.warning(f"Semantic router failed: {e}")
@@ -503,7 +500,7 @@ class RouteQueryToAPITool(BaseTool):
             "instructions": get_auth_instructions(api.id)["instructions"],
         })
     
-    def _build_auth(self, api, api_key: str) -> Dict[str, Any]:
+    def _build_auth(self, api, api_key: str) -> dict[str, Any]:
         """Build auth dict based on API config."""
         location = api.auth_config.get("location", "query")
         
@@ -563,7 +560,7 @@ class GenerateDynamicConnectorTool(BaseTool):
         ),
     ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         docs_url = arguments.get("docs_url", "").strip()
         api_key = arguments.get("api_key")
         api_name = arguments.get("api_name")
@@ -578,7 +575,6 @@ class GenerateDynamicConnectorTool(BaseTool):
         try:
             from mcp_server.dynamic_connector import (
                 get_connector_manager,
-                GeneratedConnector,
             )
             
             manager = get_connector_manager()
@@ -607,14 +603,14 @@ class GenerateDynamicConnectorTool(BaseTool):
                 
         except Exception as e:
             logger.error(f"Dynamic connector generation failed: {e}")
-            return error_response(f"Generation failed: {str(e)}")
+            return error_response(f"Generation failed: {e!s}")
 
 
 # =============================================================================
 # Tool Registration
 # =============================================================================
 
-def get_api_discovery_tools() -> List[BaseTool]:
+def get_api_discovery_tools() -> list[BaseTool]:
     """Get all API discovery tools."""
     return [
         SearchDataSourcesTool(),

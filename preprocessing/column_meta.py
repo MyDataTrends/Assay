@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+
 @dataclass
 class ColumnMeta:
     """Metadata describing a single DataFrame column."""
@@ -13,12 +14,10 @@ class ColumnMeta:
 import json
 import logging
 from pathlib import Path
-from typing import List
 
 import pandas as pd
+
 from utils.security import secure_join
-
-
 
 FEEDBACK_PATH = Path("feedback/role_corrections.json")
 
@@ -27,7 +26,7 @@ def _load_role_corrections(df: pd.DataFrame, file_path: Path = FEEDBACK_PATH) ->
     dest_dir = file_path.parent
     safe_path = secure_join(dest_dir, file_path.name)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         return {}
@@ -37,10 +36,10 @@ def _load_role_corrections(df: pd.DataFrame, file_path: Path = FEEDBACK_PATH) ->
 
 
 def apply_role_feedback(
-    meta: List[ColumnMeta],
+    meta: list[ColumnMeta],
     df: pd.DataFrame,
     file_path: Path = FEEDBACK_PATH,
-) -> List[ColumnMeta]:
+) -> list[ColumnMeta]:
     """Return ``meta`` updated with stored feedback for ``df`` if present."""
     corrections = _load_role_corrections(df, file_path)
     if not corrections:

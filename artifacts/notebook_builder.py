@@ -15,14 +15,14 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 
-def _md_cell(source: str) -> Dict[str, Any]:
+def _md_cell(source: str) -> dict[str, Any]:
     return {"cell_type": "markdown", "metadata": {}, "source": source.splitlines(keepends=True)}
 
 
-def _code_cell(source: str) -> Dict[str, Any]:
+def _code_cell(source: str) -> dict[str, Any]:
     return {
         "cell_type": "code",
         "metadata": {},
@@ -43,7 +43,7 @@ def _guard(code: str) -> str:
     )
 
 
-def _reconstruct_step_code(tool: str, inputs: Dict[str, Any]) -> Optional[str]:
+def _reconstruct_step_code(tool: str, inputs: dict[str, Any]) -> str | None:
     """Deterministic pandas equivalent for a registered tool invocation."""
     if tool in ("data_profiler", "basic_stats"):
         return "display(df.describe(include='all'))\ndf.info()"
@@ -92,7 +92,7 @@ def _reconstruct_step_code(tool: str, inputs: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def build_notebook(plan_result: Dict[str, Any]) -> str:
+def build_notebook(plan_result: dict[str, Any]) -> str:
     """Convert a CascadePlanner execution result into Jupyter notebook JSON.
 
     Args:
@@ -105,9 +105,9 @@ def build_notebook(plan_result: Dict[str, Any]) -> str:
     """
     query = plan_result.get("query", "")
     persona = plan_result.get("persona") or {}
-    steps: List[Dict[str, Any]] = plan_result.get("steps") or []
+    steps: list[dict[str, Any]] = plan_result.get("steps") or []
 
-    cells: List[Dict[str, Any]] = []
+    cells: list[dict[str, Any]] = []
 
     # ---- Cell 1: session context ----
     persona_line = ""

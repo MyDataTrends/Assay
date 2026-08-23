@@ -1,14 +1,14 @@
-import streamlit as st
+
 import pandas as pd
-from typing import Dict, List
+import streamlit as st
 
 from preprocessing.column_meta import ColumnMeta
 from preprocessing.sanitize import scrub_df
-from utils.role_mapper import map_description_to_role
 from ui import redaction_banner
+from utils.role_mapper import map_description_to_role
 
 
-def column_review(df: pd.DataFrame, meta: List[ColumnMeta]) -> Dict[str, str]:
+def column_review(df: pd.DataFrame, meta: list[ColumnMeta]) -> dict[str, str]:
     """Render a column review UI and return updated roles when submitted."""
     st.header("Column Review")
     redaction_banner()

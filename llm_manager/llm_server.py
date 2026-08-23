@@ -11,7 +11,6 @@ Usage:
 import argparse
 import logging
 import sys
-import os
 from pathlib import Path
 
 # Add parent to path for imports
@@ -64,7 +63,7 @@ def load_model(model_path: str, n_ctx: int = 2048, n_gpu_layers: int = 0):
 
 def create_app():
     """Create Flask app."""
-    from flask import Flask, request, jsonify
+    from flask import Flask, jsonify, request
     
     app = Flask(__name__)
     

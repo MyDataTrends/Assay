@@ -9,11 +9,11 @@ discovery and execution.
 import asyncio
 import json
 import logging
-from typing import Any, Dict, List, Optional, Callable
+from typing import Any
 
-from .server import MCPServer, create_server
-from .session import MCPSession, SessionManager, get_session_manager
 from .config import MCPConfig, get_config
+from .server import MCPServer, create_server
+from .session import MCPSession, get_session_manager
 
 logger = logging.getLogger(__name__)
 
@@ -30,9 +30,9 @@ class MCPClient:
     
     def __init__(
         self,
-        server: Optional[MCPServer] = None,
-        session: Optional[MCPSession] = None,
-        config: Optional[MCPConfig] = None
+        server: MCPServer | None = None,
+        session: MCPSession | None = None,
+        config: MCPConfig | None = None
     ):
         self.config = config or get_config()
         self.server = server or create_server(config=self.config)
@@ -48,17 +48,17 @@ class MCPClient:
                 self._loop = asyncio.new_event_loop()
             return self._loop
     
-    def create_session(self, user_id: Optional[str] = None) -> MCPSession:
+    def create_session(self, user_id: str | None = None) -> MCPSession:
         """Create a new session."""
         session_manager = get_session_manager()
         self.session = session_manager.create_session(user_id=user_id)
         return self.session
     
-    def list_tools(self) -> List[Dict[str, Any]]:
+    def list_tools(self) -> list[dict[str, Any]]:
         """List all available tools."""
         return self.server.list_tools()
     
-    def get_tool_schema(self, tool_name: str) -> Optional[Dict[str, Any]]:
+    def get_tool_schema(self, tool_name: str) -> dict[str, Any] | None:
         """Get the schema for a specific tool."""
         for tool in self.list_tools():
             if tool["name"] == tool_name:
@@ -68,8 +68,8 @@ class MCPClient:
     async def call_tool_async(
         self,
         tool_name: str,
-        arguments: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any]
+    ) -> dict[str, Any]:
         """
         Call a tool asynchronously.
         
@@ -111,8 +111,8 @@ class MCPClient:
     def call_tool(
         self,
         tool_name: str,
-        arguments: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any]
+    ) -> dict[str, Any]:
         """
         Call a tool synchronously.
         
@@ -137,15 +137,15 @@ class MCPClient:
     
     # Convenience methods for common operations
     
-    def load_csv(self, path: str, dataset_id: Optional[str] = None) -> Dict[str, Any]:
+    def load_csv(self, path: str, dataset_id: str | None = None) -> dict[str, Any]:
         """Load a CSV file."""
         return self.call_tool("connect_file", {"path": path})
     
-    def describe(self, dataset_id: str) -> Dict[str, Any]:
+    def describe(self, dataset_id: str) -> dict[str, Any]:
         """Describe a dataset."""
         return self.call_tool("describe_dataset", {"dataset_id": dataset_id})
     
-    def suggest_viz(self, dataset_id: str) -> Dict[str, Any]:
+    def suggest_viz(self, dataset_id: str) -> dict[str, Any]:
         """Get visualization suggestions."""
         return self.call_tool("suggest_visualizations", {"dataset_id": dataset_id})
     
@@ -153,9 +153,9 @@ class MCPClient:
         self,
         dataset_id: str,
         chart_type: str,
-        x: Optional[str] = None,
-        y: Optional[str] = None
-    ) -> Dict[str, Any]:
+        x: str | None = None,
+        y: str | None = None
+    ) -> dict[str, Any]:
         """Create a chart."""
         return self.call_tool("create_chart", {
             "dataset_id": dataset_id,
@@ -168,8 +168,8 @@ class MCPClient:
         self,
         connection_id: str,
         query: str,
-        save_as: Optional[str] = None
-    ) -> Dict[str, Any]:
+        save_as: str | None = None
+    ) -> dict[str, Any]:
         """Execute a database query."""
         return self.call_tool("execute_query", {
             "connection_id": connection_id,
@@ -200,12 +200,12 @@ class SelfOrchestrator:
     
     def __init__(
         self,
-        client: Optional[MCPClient] = None,
+        client: MCPClient | None = None,
         max_iterations: int = 10
     ):
         self.client = client or MCPClient()
         self.max_iterations = max_iterations
-        self.history: List[Dict[str, Any]] = []
+        self.history: list[dict[str, Any]] = []
     
     def _get_tool_descriptions(self) -> str:
         """Format tool descriptions for the LLM."""
@@ -234,8 +234,8 @@ Only call one tool at a time. Wait for the result before proceeding."""
     async def orchestrate_async(
         self,
         task: str,
-        context: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        context: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """
         Execute a self-orchestrating task.
         
@@ -323,7 +323,7 @@ Only call one tool at a time. Wait for the result before proceeding."""
                     except Exception as e:
                         messages.append({
                             "role": "user",
-                            "content": f"Tool error: {str(e)}"
+                            "content": f"Tool error: {e!s}"
                         })
                         self.history[-1]["error"] = str(e)
                 
@@ -346,8 +346,8 @@ Only call one tool at a time. Wait for the result before proceeding."""
     def orchestrate(
         self,
         task: str,
-        context: Optional[Dict[str, Any]] = None
-    ) -> Dict[str, Any]:
+        context: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         """Synchronous wrapper for orchestrate_async."""
         loop = asyncio.new_event_loop()
         try:
@@ -360,7 +360,7 @@ Only call one tool at a time. Wait for the result before proceeding."""
 # Convenience Functions
 # ============================================================================
 
-def get_client(session_id: Optional[str] = None) -> MCPClient:
+def get_client(session_id: str | None = None) -> MCPClient:
     """Get a preconfigured MCP client."""
     client = MCPClient()
     if session_id:
@@ -373,7 +373,7 @@ def get_client(session_id: Optional[str] = None) -> MCPClient:
     return client
 
 
-def quick_analyze(file_path: str, question: Optional[str] = None) -> Dict[str, Any]:
+def quick_analyze(file_path: str, question: str | None = None) -> dict[str, Any]:
     """
     Quick analysis of a data file.
     

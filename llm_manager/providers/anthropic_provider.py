@@ -2,7 +2,6 @@
 Anthropic Provider - Uses Anthropic API for Claude models.
 """
 import logging
-from typing import Optional, List, Dict
 
 from llm_manager.providers.base import LLMProvider, ModelInfo, ProviderType
 
@@ -16,7 +15,7 @@ class AnthropicProvider(LLMProvider):
     
     provider_type = ProviderType.ANTHROPIC
     
-    def __init__(self, model_info: ModelInfo, api_key: Optional[str] = None):
+    def __init__(self, model_info: ModelInfo, api_key: str | None = None):
         super().__init__(model_info, api_key)
         self._client = None
     
@@ -71,7 +70,7 @@ class AnthropicProvider(LLMProvider):
     
     def chat(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: int = 512,
         temperature: float = 0.7,
         **kwargs

@@ -7,7 +7,6 @@ authentication, tool enablement, and resource limits.
 
 import os
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
 from pathlib import Path
 
 
@@ -43,11 +42,11 @@ class MCPConfig:
     
     # Authentication
     require_auth: bool = field(default_factory=lambda: get_bool("MCP_REQUIRE_AUTH", False))
-    api_keys: Set[str] = field(default_factory=set)
+    api_keys: set[str] = field(default_factory=set)
     
     # Tool categories to enable (empty = all)
-    enabled_tools: Set[str] = field(default_factory=set)
-    disabled_tools: Set[str] = field(default_factory=set)
+    enabled_tools: set[str] = field(default_factory=set)
+    disabled_tools: set[str] = field(default_factory=set)
     
     # Resource limits
     max_concurrent_sessions: int = field(default_factory=lambda: get_int("MCP_MAX_SESSIONS", 10))
@@ -103,7 +102,7 @@ class MCPConfig:
             return False
         return True
     
-    def validate_api_key(self, key: Optional[str]) -> bool:
+    def validate_api_key(self, key: str | None) -> bool:
         """Validate an API key."""
         if not self.require_auth:
             return True
@@ -117,7 +116,7 @@ class MCPConfig:
         return cls()
     
     @classmethod
-    def from_dict(cls, config_dict: Dict) -> "MCPConfig":
+    def from_dict(cls, config_dict: dict) -> "MCPConfig":
         """Create configuration from a dictionary."""
         instance = cls()
         for key, value in config_dict.items():
@@ -127,7 +126,7 @@ class MCPConfig:
 
 
 # Global config instance
-_config: Optional[MCPConfig] = None
+_config: MCPConfig | None = None
 
 
 def get_config() -> MCPConfig:

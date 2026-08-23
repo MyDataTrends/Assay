@@ -1,10 +1,10 @@
 """Visualization utilities."""
 from visualization.smart_charts import (
-    recommend_charts,
-    get_best_chart,
-    render_recommendation,
-    profile_dataframe,
     ChartRecommendation,
     ChartType,
-    ColumnRole
+    ColumnRole,
+    get_best_chart,
+    profile_dataframe,
+    recommend_charts,
+    render_recommendation,
 )

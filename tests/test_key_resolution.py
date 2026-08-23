@@ -1,7 +1,7 @@
 
+import logging
 import os
 import sys
-import logging
 
 # Add project root to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -11,6 +11,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 from mcp_server.discovery_agent import APIDiscoveryAgent, DiscoveredAPI
+
 
 def test_key_resolution():
     agent = APIDiscoveryAgent()

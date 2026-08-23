@@ -1,10 +1,12 @@
 """
 Scheduler UI - Frontend for the Scheduler Agent.
 """
-import streamlit as st
 from datetime import datetime
+
+import streamlit as st
+
 from agents.scheduler import SchedulerAgent
-import pandas as pd
+
 
 def render_scheduler_ui():
     st.header("📅 Analysis Scheduler")
@@ -103,5 +105,5 @@ def render_scheduler_ui():
         for r in reports:
             if r.endswith(".md"):
                 with st.expander(r):
-                    with open(f"reports/{r}", "r") as f:
+                    with open(f"reports/{r}") as f:
                         st.markdown(f.read())

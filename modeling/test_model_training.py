@@ -1,5 +1,6 @@
-import pytest
 import pandas as pd
+import pytest
+
 import modeling.model_training as mt
 
 pytestmark = pytest.mark.skip(reason="pycaret removed; using lightweight sklearn/xgboost/lightgbm stack")

@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-from typing import Optional, Dict
 import pandas as pd
 
-from preprocessing.save_meta import save_column_roles, load_column_roles, _hash_df
+from preprocessing.save_meta import _hash_df, load_column_roles, save_column_roles
 
 
 class MetadataCache:
     """Load or save metadata roles based on column hashes."""
 
-    def load(self, df: pd.DataFrame) -> Optional[Dict[str, str]]:
+    def load(self, df: pd.DataFrame) -> dict[str, str] | None:
         return load_column_roles(df)  # type: ignore[arg-type]
 
     def save(self, df: pd.DataFrame, meta, run_id: str) -> str:

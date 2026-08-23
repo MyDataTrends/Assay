@@ -22,7 +22,7 @@ def test_cli_flags_set_env(monkeypatch):
         ],
     )
     sys.modules.pop("main", None)
-    import main  # noqa: F401 - imported for side effects
+    import main
 
     assert os.getenv("ENABLE_LOCAL_LLM") == "0"
     assert os.getenv("ENABLE_PROMETHEUS") == "1"

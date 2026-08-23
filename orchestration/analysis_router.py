@@ -1,11 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Any, Dict
+from typing import Any, Literal
 
 from config import get_int
-
-from config.feature_flags import ENABLE_LOCAL_LLM, ALLOW_FULL_COMPARE_MODELS
+from config.feature_flags import ALLOW_FULL_COMPARE_MODELS, ENABLE_LOCAL_LLM
 from preprocessing.sanitize import redact
 from utils.logging import get_logger
 
@@ -25,7 +24,7 @@ class LLMHint:
 def route_analysis(
     df: Any,
     target: str,
-    stats: Dict[str, Any],
+    stats: dict[str, Any],
     llm_hint: LLMHint | None,
 ) -> Literal["no_model", "baseline", "full"]:
     """Determine modeling depth based on stats and optional LLM hint."""

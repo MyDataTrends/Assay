@@ -2,6 +2,7 @@ import pytest
 
 from config import get_env
 
+
 @pytest.mark.parametrize("required", [True, False])
 def test_get_env_missing(monkeypatch, required):
     var = "NON_EXISTENT_ENV"

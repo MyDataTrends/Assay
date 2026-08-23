@@ -9,11 +9,10 @@ into the Tier 2 knowledge base periodically.
 from __future__ import annotations
 
 import json
-import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from utils.logging import get_logger
 
@@ -32,7 +31,7 @@ class OperationalMemory:
     - Run history (success/failure, duration, summary)
     """
 
-    def __init__(self, agent_name: str, db_dir: Optional[Path] = None):
+    def __init__(self, agent_name: str, db_dir: Path | None = None):
         self.agent_name = agent_name
         self.db_dir = db_dir or STATE_DIR
         self.db_dir.mkdir(parents=True, exist_ok=True)
@@ -78,7 +77,7 @@ class OperationalMemory:
 
     # ── Actions ──────────────────────────────────────────────────────
 
-    def log_action(self, action: str, detail: str = "", metadata: Optional[Dict] = None) -> None:
+    def log_action(self, action: str, detail: str = "", metadata: dict | None = None) -> None:
         """Record an action taken by the agent."""
         with self._connect() as conn:
             conn.execute(
@@ -86,7 +85,7 @@ class OperationalMemory:
                 (datetime.utcnow().isoformat(), action, detail, json.dumps(metadata or {})),
             )
 
-    def get_recent_actions(self, limit: int = 20) -> List[Dict[str, Any]]:
+    def get_recent_actions(self, limit: int = 20) -> list[dict[str, Any]]:
         """Get the most recent actions."""
         with self._connect() as conn:
             rows = conn.execute(
@@ -108,7 +107,7 @@ class OperationalMemory:
                 (datetime.utcnow().isoformat(), priority, title, detail),
             )
 
-    def get_pending_escalations(self) -> List[Dict[str, Any]]:
+    def get_pending_escalations(self) -> list[dict[str, Any]]:
         """Get all unresolved escalations."""
         with self._connect() as conn:
             rows = conn.execute(
@@ -131,7 +130,7 @@ class OperationalMemory:
 
     def log_run(self, success: bool, duration: float, summary: str,
                 actions_count: int = 0, escalations_count: int = 0,
-                error: Optional[str] = None) -> None:
+                error: str | None = None) -> None:
         """Record a completed agent run."""
         with self._connect() as conn:
             conn.execute(
@@ -142,7 +141,7 @@ class OperationalMemory:
                  actions_count, escalations_count, error),
             )
 
-    def get_run_history(self, limit: int = 10) -> List[Dict[str, Any]]:
+    def get_run_history(self, limit: int = 10) -> list[dict[str, Any]]:
         """Get recent run history."""
         with self._connect() as conn:
             rows = conn.execute(
@@ -154,7 +153,7 @@ class OperationalMemory:
             for r in rows
         ]
 
-    def get_daily_summary(self) -> Dict[str, Any]:
+    def get_daily_summary(self) -> dict[str, Any]:
         """Get a summary of today's activity."""
         today = datetime.utcnow().strftime("%Y-%m-%d")
         with self._connect() as conn:

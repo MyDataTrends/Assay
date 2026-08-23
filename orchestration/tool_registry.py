@@ -15,9 +15,11 @@ Usage:
 """
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Union
 from enum import Enum
+from typing import Any
+
 import pandas as pd
 
 logger = logging.getLogger(__name__)
@@ -44,11 +46,11 @@ class ToolResult:
     """Result from a tool invocation."""
     success: bool
     output: Any = None
-    error: Optional[str] = None
+    error: str | None = None
     execution_time_ms: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "success": self.success,
             "output": str(self.output)[:500] if self.output else None,
@@ -65,14 +67,14 @@ class Tool:
     description: str
     category: ToolCategory
     granularity: ToolGranularity
-    input_schema: Dict[str, Any]
-    output_schema: Dict[str, Any]
+    input_schema: dict[str, Any]
+    output_schema: dict[str, Any]
     handler: Callable[..., Any]
     requires_llm: bool = False
     max_retries: int = 3
-    fallback_tool: Optional[str] = None
+    fallback_tool: str | None = None
     
-    def validate_inputs(self, inputs: Dict[str, Any]) -> tuple[bool, str]:
+    def validate_inputs(self, inputs: dict[str, Any]) -> tuple[bool, str]:
         """Validate inputs against schema."""
         for key, spec in self.input_schema.items():
             required = spec.get("required", False)
@@ -97,7 +99,7 @@ class Tool:
 # Tool Handlers
 # =============================================================================
 
-def _handle_data_profiler(df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+def _handle_data_profiler(df: pd.DataFrame, **kwargs) -> dict[str, Any]:
     """Generate comprehensive data profile."""
     profile = {
         "shape": df.shape,
@@ -121,7 +123,7 @@ def _handle_data_profiler(df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
     return profile
 
 
-def _handle_basic_stats(df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+def _handle_basic_stats(df: pd.DataFrame, **kwargs) -> dict[str, Any]:
     """Basic statistics fallback."""
     return {
         "shape": df.shape,
@@ -166,22 +168,22 @@ def _handle_filter_rows(df: pd.DataFrame, column: str, operator: str, value: Any
         raise ValueError(f"Unknown operator: {operator}")
 
 
-def _handle_group_by(df: pd.DataFrame, group_cols: List[str], agg_dict: Dict[str, str], **kwargs) -> pd.DataFrame:
+def _handle_group_by(df: pd.DataFrame, group_cols: list[str], agg_dict: dict[str, str], **kwargs) -> pd.DataFrame:
     """Group and aggregate data."""
     return df.groupby(group_cols).agg(agg_dict).reset_index()
 
 
-def _handle_select_columns(df: pd.DataFrame, columns: List[str], **kwargs) -> pd.DataFrame:
+def _handle_select_columns(df: pd.DataFrame, columns: list[str], **kwargs) -> pd.DataFrame:
     """Select specific columns."""
     return df[columns]
 
 
-def _handle_sort_data(df: pd.DataFrame, by: List[str], ascending: bool = True, **kwargs) -> pd.DataFrame:
+def _handle_sort_data(df: pd.DataFrame, by: list[str], ascending: bool = True, **kwargs) -> pd.DataFrame:
     """Sort DataFrame."""
     return df.sort_values(by=by, ascending=ascending)
 
 
-def _handle_fill_missing(df: pd.DataFrame, strategy: str = "mean", columns: Optional[List[str]] = None, **kwargs) -> pd.DataFrame:
+def _handle_fill_missing(df: pd.DataFrame, strategy: str = "mean", columns: list[str] | None = None, **kwargs) -> pd.DataFrame:
     """Fill missing values."""
     df = df.copy()
     cols = columns or df.select_dtypes(include=["number"]).columns.tolist()
@@ -203,7 +205,7 @@ def _handle_fill_missing(df: pd.DataFrame, strategy: str = "mean", columns: Opti
     return df
 
 
-def _handle_pandas_transform(df: pd.DataFrame, operations: List[Dict[str, Any]], **kwargs) -> pd.DataFrame:
+def _handle_pandas_transform(df: pd.DataFrame, operations: list[dict[str, Any]], **kwargs) -> pd.DataFrame:
     """Execute a sequence of pandas operations (coarse tool)."""
     result = df.copy()
     
@@ -227,7 +229,7 @@ def _handle_pandas_transform(df: pd.DataFrame, operations: List[Dict[str, Any]],
     return result
 
 
-def _handle_chart_generator(df: pd.DataFrame, chart_type: str, x: str, y: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+def _handle_chart_generator(df: pd.DataFrame, chart_type: str, x: str, y: str | None = None, **kwargs) -> dict[str, Any]:
     """Generate chart specification."""
     try:
         import plotly.express as px
@@ -257,7 +259,7 @@ def _handle_chart_generator(df: pd.DataFrame, chart_type: str, x: str, y: Option
         return {"error": "plotly not available", "chart_type": chart_type}
 
 
-def _handle_table_display(df: pd.DataFrame, max_rows: int = 100, **kwargs) -> Dict[str, Any]:
+def _handle_table_display(df: pd.DataFrame, max_rows: int = 100, **kwargs) -> dict[str, Any]:
     """Fallback table display."""
     return {
         "data": df.head(max_rows).to_dict(orient="records"),
@@ -265,7 +267,7 @@ def _handle_table_display(df: pd.DataFrame, max_rows: int = 100, **kwargs) -> Di
         "columns": list(df.columns),
     }
 
-def _handle_custom_python(df: pd.DataFrame, query: str, context: str = "", **kwargs) -> Dict[str, Any]:
+def _handle_custom_python(df: pd.DataFrame, query: str, context: str = "", **kwargs) -> dict[str, Any]:
     """Execute dynamically generated python code for complex queries."""
     from orchestration.analysis_codegen import execute_analysis_with_retry
     success, result, code, error = execute_analysis_with_retry(df, query, context=context)
@@ -276,7 +278,7 @@ def _handle_custom_python(df: pd.DataFrame, query: str, context: str = "", **kwa
         return {"error": error, "code_generated": code}
 
 
-def _handle_api_fetch(query: str, **kwargs) -> Dict[str, Any]:
+def _handle_api_fetch(query: str, **kwargs) -> dict[str, Any]:
     """Fetch external data autonomously using the APIDiscoveryAgent."""
     try:
         from mcp_server.discovery_agent import APIDiscoveryAgent
@@ -305,7 +307,7 @@ def _handle_api_fetch(query: str, **kwargs) -> Dict[str, Any]:
 # Tool Registry
 # =============================================================================
 
-TOOL_REGISTRY: Dict[str, Tool] = {
+TOOL_REGISTRY: dict[str, Tool] = {
     # Data Inspection - Fine
     "data_profiler": Tool(
         name="data_profiler",
@@ -477,12 +479,12 @@ TOOL_CATEGORIES = {
 # Public API
 # =============================================================================
 
-def get_tool(name: str) -> Optional[Tool]:
+def get_tool(name: str) -> Tool | None:
     """Get a tool by name."""
     return TOOL_REGISTRY.get(name)
 
 
-def list_tools(category: Optional[ToolCategory] = None, granularity: Optional[ToolGranularity] = None) -> List[str]:
+def list_tools(category: ToolCategory | None = None, granularity: ToolGranularity | None = None) -> list[str]:
     """List available tools with optional filtering."""
     tools = TOOL_REGISTRY.values()
     
@@ -496,8 +498,8 @@ def list_tools(category: Optional[ToolCategory] = None, granularity: Optional[To
 
 def invoke_tool(
     name: str,
-    inputs: Dict[str, Any],
-    max_retries: Optional[int] = None,
+    inputs: dict[str, Any],
+    max_retries: int | None = None,
     use_fallback: bool = True,
 ) -> ToolResult:
     """
@@ -559,7 +561,7 @@ def invoke_tool(
     )
 
 
-def get_tool_schema(name: str) -> Optional[Dict[str, Any]]:
+def get_tool_schema(name: str) -> dict[str, Any] | None:
     """Get the input/output schema for a tool."""
     tool = get_tool(name)
     if not tool:

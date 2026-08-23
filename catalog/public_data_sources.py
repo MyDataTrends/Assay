@@ -8,13 +8,12 @@ roles, and how to download/access it.
 from __future__ import annotations
 
 import json
-import os
-import sqlite3
-from dataclasses import dataclass, asdict
-from pathlib import Path
-from typing import List, Optional, Dict, Any
-from urllib.request import urlretrieve
 import logging
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.request import urlretrieve
 
 import pandas as pd
 
@@ -32,12 +31,12 @@ class PublicDataSource:
     category: str  # retail, demographics, weather, economic, geographic, holidays
     source_url: str
     local_filename: str
-    columns: List[Dict[str, str]]  # [{"name": "col", "role": "zip_code", "description": "..."}]
+    columns: list[dict[str, str]]  # [{"name": "col", "role": "zip_code", "description": "..."}]
     license: str = "Public Domain"
     update_frequency: str = "static"  # static, daily, weekly, monthly, yearly
-    row_count: Optional[int] = None
-    file_size_kb: Optional[int] = None
-    tags: List[str] = None
+    row_count: int | None = None
+    file_size_kb: int | None = None
+    tags: list[str] = None
     
     def __post_init__(self):
         if self.tags is None:
@@ -48,7 +47,7 @@ class PublicDataSource:
 # CURATED PUBLIC DATA SOURCES
 # ============================================================================
 
-PUBLIC_DATA_SOURCES: List[PublicDataSource] = [
+PUBLIC_DATA_SOURCES: list[PublicDataSource] = [
     # --- DEMOGRAPHICS ---
     PublicDataSource(
         name="US Census ZIP Code Income",
@@ -264,7 +263,7 @@ def init_registry(db_path: Path = DEFAULT_REGISTRY_PATH) -> None:
 
 
 def populate_registry(
-    sources: List[PublicDataSource] = None,
+    sources: list[PublicDataSource] = None,
     db_path: Path = DEFAULT_REGISTRY_PATH,
 ) -> None:
     """Populate the registry with data source definitions."""
@@ -305,10 +304,10 @@ def populate_registry(
 
 
 def list_sources(
-    category: Optional[str] = None,
+    category: str | None = None,
     available_only: bool = False,
     db_path: Path = DEFAULT_REGISTRY_PATH,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """List all registered data sources."""
     if not db_path.exists():
         populate_registry(db_path=db_path)
@@ -334,7 +333,7 @@ def list_sources(
     return [dict(zip(columns, row)) for row in rows]
 
 
-def get_source_by_name(name: str, db_path: Path = DEFAULT_REGISTRY_PATH) -> Optional[Dict]:
+def get_source_by_name(name: str, db_path: Path = DEFAULT_REGISTRY_PATH) -> dict | None:
     """Get a specific data source by name."""
     if not db_path.exists():
         populate_registry(db_path=db_path)
@@ -352,9 +351,9 @@ def get_source_by_name(name: str, db_path: Path = DEFAULT_REGISTRY_PATH) -> Opti
 
 
 def find_sources_by_role(
-    roles: List[str],
+    roles: list[str],
     db_path: Path = DEFAULT_REGISTRY_PATH,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Find data sources that have columns matching the given roles."""
     if not db_path.exists():
         populate_registry(db_path=db_path)
@@ -573,7 +572,7 @@ def ensure_dataset_exists(source: PublicDataSource) -> bool:
     return False
 
 
-def setup_all_datasets() -> Dict[str, bool]:
+def setup_all_datasets() -> dict[str, bool]:
     """Ensure all registered datasets are available."""
     results = {}
     for source in PUBLIC_DATA_SOURCES:

@@ -29,6 +29,7 @@ def isolated_learner(tmp_path, monkeypatch):
     live routing.
     """
     from unittest.mock import MagicMock
+
     from orchestration.plan_learner import PlanLearner
 
     learner = PlanLearner(db_path=tmp_path / "learning.db")

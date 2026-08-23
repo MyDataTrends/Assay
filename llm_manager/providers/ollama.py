@@ -2,7 +2,6 @@
 Ollama Provider - Uses Ollama local server for models.
 """
 import logging
-from typing import Optional, List, Dict
 
 import requests
 
@@ -79,7 +78,7 @@ class OllamaProvider(LLMProvider):
     
     def chat(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: int = 512,
         temperature: float = 0.7,
         **kwargs

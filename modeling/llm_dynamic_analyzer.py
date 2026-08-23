@@ -5,10 +5,11 @@ This module allows an LLM to inspect data and generate custom preprocessing
 and analysis code on the fly, adapting to any data structure.
 """
 
-import pandas as pd
-import numpy as np
 import logging
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
+
+import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +51,14 @@ def _get_data_profile(df: pd.DataFrame) -> str:
             # Check if it looks like dates
             try:
                 pd.to_datetime(non_null.head(5), format='mixed')
-                profile.append(f"      note: appears to be datetime strings")
+                profile.append("      note: appears to be datetime strings")
             except:
                 pass
     
     return "\n".join(profile)
 
 
-def _get_preprocessing_prompt(df: pd.DataFrame, target_col: Optional[str] = None) -> str:
+def _get_preprocessing_prompt(df: pd.DataFrame, target_col: str | None = None) -> str:
     """Generate a prompt for the LLM to write preprocessing code."""
     profile = _get_data_profile(df)
     
@@ -98,7 +99,7 @@ def preprocess_for_ml(df, target_col=None):
     return prompt
 
 
-def _get_analysis_prompt(df: pd.DataFrame, target_col: Optional[str] = None) -> str:
+def _get_analysis_prompt(df: pd.DataFrame, target_col: str | None = None) -> str:
     """Generate a prompt for the LLM to write analysis code."""
     profile = _get_data_profile(df)
     
@@ -140,7 +141,7 @@ def analyze_data(df, target_col=None):
     return prompt
 
 
-def _call_llm(prompt: str) -> Optional[str]:
+def _call_llm(prompt: str) -> str | None:
     """Call the active LLM (via the LLM Manager) to generate code.
 
     Returns None when no LLM is available or the call produces nothing, so
@@ -186,7 +187,7 @@ def _extract_code(response: str) -> str:
     return response.strip()
 
 
-def _validate_code_ast(code: str) -> Tuple[bool, str]:
+def _validate_code_ast(code: str) -> tuple[bool, str]:
     """
     Validate generated code using AST analysis to block dangerous operations.
     
@@ -248,7 +249,7 @@ def _validate_code_ast(code: str) -> Tuple[bool, str]:
 
 
 def _execute_generated_code(
-    code: str, df: pd.DataFrame, func_name: str, target_col: Optional[str] = None
+    code: str, df: pd.DataFrame, func_name: str, target_col: str | None = None
 ) -> Any:
     """
     Execute LLM-generated code with security safeguards.
@@ -299,12 +300,12 @@ def _execute_generated_code(
     
     # Step 4: Add whitelisted sklearn imports
     try:
-        from sklearn.preprocessing import LabelEncoder, StandardScaler, OneHotEncoder
-        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-        from sklearn.linear_model import LogisticRegression, LinearRegression, Ridge
         from sklearn.cluster import KMeans
-        from sklearn.metrics import accuracy_score, r2_score, mean_squared_error, mean_absolute_error
+        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+        from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+        from sklearn.metrics import accuracy_score, mean_absolute_error, mean_squared_error, r2_score
         from sklearn.model_selection import train_test_split
+        from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
         
         safe_globals.update({
             'LabelEncoder': LabelEncoder,
@@ -359,7 +360,7 @@ def _execute_generated_code(
 
 
 
-def llm_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[pd.DataFrame, pd.Series, list]:
+def llm_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tuple[pd.DataFrame, pd.Series, list]:
     """
     Use LLM to dynamically generate preprocessing code for the data.
     
@@ -387,7 +388,7 @@ def llm_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[
     return _fallback_preprocess(df, target_col)
 
 
-def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[pd.DataFrame, pd.Series, list]:
+def _fallback_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tuple[pd.DataFrame, pd.Series, list]:
     """Standard fallback preprocessing when LLM is unavailable."""
     df = df.copy()
     
@@ -466,7 +467,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> 
     return X, y, list(X.columns)
 
 
-def llm_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
+def llm_analyze(df: pd.DataFrame, target_col: str | None = None) -> dict[str, Any]:
     """
     Use LLM to dynamically generate and execute analysis code.
     
@@ -489,10 +490,10 @@ def llm_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str,
     return _fallback_analyze(df, target_col)
 
 
-def _fallback_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
+def _fallback_analyze(df: pd.DataFrame, target_col: str | None = None) -> dict[str, Any]:
     """Standard fallback analysis when LLM is unavailable."""
     from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-    from sklearn.metrics import accuracy_score, r2_score, mean_absolute_error
+    from sklearn.metrics import accuracy_score, mean_absolute_error, r2_score
     
     result = {
         'analysis_type': 'descriptive',
@@ -548,14 +549,14 @@ def _fallback_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dic
         
     except Exception as e:
         logger.error(f"Fallback analysis failed: {e}")
-        result['insights'].append(f"Analysis error: {str(e)}")
+        result['insights'].append(f"Analysis error: {e!s}")
         result['metrics'] = df.describe().to_dict() if len(df) > 0 else {}
     
     return result
 
 
 # Convenience function for the workflow
-def dynamic_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
+def dynamic_analyze(df: pd.DataFrame, target_col: str | None = None) -> dict[str, Any]:
     """
     Main entry point for LLM-powered dynamic analysis.
     
@@ -571,6 +572,6 @@ def dynamic_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
             'model': None,
             'predictions': None,
             'metrics': {},
-            'insights': [f"Analysis failed: {str(e)}"],
+            'insights': [f"Analysis failed: {e!s}"],
             'feature_importance': {},
         }

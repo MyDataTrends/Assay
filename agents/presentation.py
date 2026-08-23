@@ -9,11 +9,9 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, List, Tuple
 
 from pptx import Presentation
-from pptx.util import Inches, Pt
-from pptx.enum.text import PP_ALIGN
+from pptx.util import Pt
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -41,7 +39,7 @@ class PresentationAgent(BaseAgent):
     name = "presentation"
     trigger_type = TriggerType.MANUAL
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("presentation")
         PRESENTATION_DIR.mkdir(parents=True, exist_ok=True)
@@ -95,7 +93,7 @@ class PresentationAgent(BaseAgent):
 
         return result
 
-    def _find_latest_sales_kit(self) -> Optional[Path]:
+    def _find_latest_sales_kit(self) -> Path | None:
         """Find the most recently created Sales Kit markdown file."""
         if not SALES_KIT_DIR.exists():
             return None
@@ -105,7 +103,7 @@ class PresentationAgent(BaseAgent):
         candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
         return candidates[0]
 
-    def _parse_markdown_to_slides(self, markdown_text: str) -> List[dict]:
+    def _parse_markdown_to_slides(self, markdown_text: str) -> list[dict]:
         """Parse Markdown into a list of slide dictionaries."""
         slides = []
         lines = markdown_text.split('\n')
@@ -176,7 +174,7 @@ class PresentationAgent(BaseAgent):
             
         return slides
 
-    def _generate_pptx(self, slides_data: List[dict], filename_base: str) -> Path:
+    def _generate_pptx(self, slides_data: list[dict], filename_base: str) -> Path:
         """Create the PowerPoint file with styling."""
         prs = Presentation()
         

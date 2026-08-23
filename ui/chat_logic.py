@@ -7,11 +7,13 @@ A Julius AI-style chat experience where users can:
 - Get visualizations and insights through conversation
 """
 
-import streamlit as st
-import pandas as pd
+import sys
 from pathlib import Path
 from typing import Any
-import sys
+
+import pandas as pd
+import streamlit as st
+
 from utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,7 +83,7 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
         Dict with keys: success, output, error, intent, steps_completed
     """
     try:
-        from orchestration import get_planner, get_artifact_store
+        from orchestration import get_artifact_store, get_planner
         
         context = context or {}
         context["df"] = df

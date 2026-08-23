@@ -10,9 +10,7 @@ Provides access to:
 API Documentation: https://www.census.gov/data/developers.html
 Free tier: 500 requests/day (or unlimited with API key)
 """
-import os
 import logging
-from typing import List, Optional
 
 import pandas as pd
 import requests
@@ -153,11 +151,11 @@ class CensusConnector(DataConnector):
         },
     }
     
-    def __init__(self, api_key: Optional[str] = None, year: int = 2022):
+    def __init__(self, api_key: str | None = None, year: int = 2022):
         super().__init__(api_key)
         self.year = year
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return list of available Census data series."""
         series_list = []
         
@@ -183,8 +181,8 @@ class CensusConnector(DataConnector):
     def fetch_data(
         self,
         series_id: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         geography: str = "state",
         state_fips: str = "*",
         **params
@@ -271,7 +269,7 @@ class CensusConnector(DataConnector):
             logger.error(f"Error processing Census data: {e}")
             return pd.DataFrame()
     
-    def fetch_by_zip(self, variables: Optional[List[str]] = None) -> pd.DataFrame:
+    def fetch_by_zip(self, variables: list[str] | None = None) -> pd.DataFrame:
         """
         Fetch data for all ZIP Code Tabulation Areas.
         

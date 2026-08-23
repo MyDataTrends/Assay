@@ -18,19 +18,19 @@ Usage:
     if feedback:
         handle_feedback(feedback)
 """
-import streamlit as st
 import logging
 import re
-from datetime import datetime
-from typing import Optional, Dict, Any, Tuple, List
 from dataclasses import dataclass
-from pathlib import Path
+from datetime import datetime
+from typing import Any
+
+import streamlit as st
 
 logger = logging.getLogger(__name__)
 
 # Import diagnostics
 try:
-    from ui.diagnostics import get_diagnostics, capture_error
+    from ui.diagnostics import capture_error, get_diagnostics
     DIAGNOSTICS_AVAILABLE = True
 except ImportError:
     DIAGNOSTICS_AVAILABLE = False
@@ -49,9 +49,9 @@ class FeedbackResult:
     feedback_type: str  # "positive", "negative", "correction", "clarification", "report"
     confidence: float  # 0-1 confidence in detection
     details: str  # Additional details or user comment
-    interaction_id: Optional[int] = None  # Associated interaction if known
+    interaction_id: int | None = None  # Associated interaction if known
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "feedback_type": self.feedback_type,
             "confidence": self.confidence,
@@ -89,7 +89,7 @@ CLARIFICATION_PATTERNS = [
 ]
 
 
-def parse_typed_feedback(message: str) -> Optional[FeedbackResult]:
+def parse_typed_feedback(message: str) -> FeedbackResult | None:
     """
     Parse typed user message for implicit feedback.
     
@@ -141,7 +141,7 @@ def parse_typed_feedback(message: str) -> Optional[FeedbackResult]:
 
 def handle_feedback(
     feedback: FeedbackResult,
-    interaction_id: Optional[int] = None,
+    interaction_id: int | None = None,
 ) -> None:
     """
     Process feedback and update the interaction logger.
@@ -185,7 +185,7 @@ def render_feedback_buttons(
     interaction_id: int,
     response_content: str,
     key_prefix: str = "",
-) -> Optional[FeedbackResult]:
+) -> FeedbackResult | None:
     """
     Render thumbs up/down feedback buttons after a response.
     
@@ -241,7 +241,7 @@ def render_feedback_buttons(
 def render_feedback_with_comment(
     interaction_id: int,
     key_prefix: str = "",
-) -> Optional[FeedbackResult]:
+) -> FeedbackResult | None:
     """
     Render feedback buttons with optional comment field.
     """
@@ -404,7 +404,7 @@ def _generate_issue_report(
 # Integration Helpers
 # =============================================================================
 
-def get_last_interaction_id() -> Optional[int]:
+def get_last_interaction_id() -> int | None:
     """Get the ID of the most recent logged interaction."""
     if not LOGGER_AVAILABLE:
         return None
@@ -418,7 +418,7 @@ def get_last_interaction_id() -> Optional[int]:
     return None
 
 
-def check_and_handle_typed_feedback(message: str) -> Tuple[bool, Optional[FeedbackResult]]:
+def check_and_handle_typed_feedback(message: str) -> tuple[bool, FeedbackResult | None]:
     """
     Check if a message contains feedback and handle it.
     

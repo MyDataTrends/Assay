@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from orchestration.analysis_router import route_analysis, LLMHint
 from modeling.suitability_check import assess_modelability
+from orchestration.analysis_router import LLMHint, route_analysis
 
 
 def make_df(rows: int = 100):

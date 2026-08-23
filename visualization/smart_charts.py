@@ -5,11 +5,11 @@ This module analyzes DataFrame columns and suggests the most appropriate visuali
 based on data types, cardinality, distributions, and relationships.
 """
 
-import pandas as pd
-import numpy as np
-from typing import List, Dict, Tuple, Optional, Any
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
+
+import pandas as pd
 
 
 class ChartType(Enum):
@@ -58,8 +58,8 @@ class ChartRecommendation:
     """A single chart recommendation with reasoning."""
     chart_type: ChartType
     x_col: str
-    y_col: Optional[str]
-    color_col: Optional[str] = None
+    y_col: str | None
+    color_col: str | None = None
     title: str = ""
     reason: str = ""
     confidence: float = 0.8
@@ -150,12 +150,12 @@ def profile_column(df: pd.DataFrame, col: str) -> ColumnProfile:
     )
 
 
-def profile_dataframe(df: pd.DataFrame) -> Dict[str, ColumnProfile]:
+def profile_dataframe(df: pd.DataFrame) -> dict[str, ColumnProfile]:
     """Profile all columns in a DataFrame."""
     return {col: profile_column(df, col) for col in df.columns}
 
 
-def recommend_charts(df: pd.DataFrame, max_recommendations: int = 5) -> List[ChartRecommendation]:
+def recommend_charts(df: pd.DataFrame, max_recommendations: int = 5) -> list[ChartRecommendation]:
     """
     Analyze DataFrame and recommend optimal chart types.
     
@@ -295,7 +295,7 @@ def recommend_charts(df: pd.DataFrame, max_recommendations: int = 5) -> List[Cha
     return recommendations[:max_recommendations]
 
 
-def get_best_chart(df: pd.DataFrame, intent: str = "") -> Optional[ChartRecommendation]:
+def get_best_chart(df: pd.DataFrame, intent: str = "") -> ChartRecommendation | None:
     """
     Get the single best chart recommendation for a DataFrame.
     

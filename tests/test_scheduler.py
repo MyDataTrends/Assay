@@ -1,14 +1,16 @@
 
-import sys
 import os
+import sys
 import time
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
 
 # Add project root to path
 sys.path.insert(0, os.getcwd())
 
 from agents.scheduler import SchedulerAgent
+
 
 def test_scheduler():
     print("Testing Scheduler Agent...")

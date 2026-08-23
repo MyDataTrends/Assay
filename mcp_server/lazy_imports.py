@@ -5,8 +5,7 @@ Provides deferred importing of heavy libraries to speed up module load times.
 Libraries like pandas, sklearn, plotly are only imported when actually needed.
 """
 
-from typing import Any, Callable
-import sys
+from typing import Any
 
 
 class LazyLoader:

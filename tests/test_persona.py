@@ -1,10 +1,10 @@
 """Tests for orchestration.persona (P2-1, ADR-001)."""
 from unittest.mock import patch
 
-from orchestration.persona import PersonaContext, infer_persona, persona_prompt_fragment
-from orchestration.cascade_planner import CascadePlanner, classify_intent_detailed
-
 import pandas as pd
+
+from orchestration.cascade_planner import CascadePlanner, classify_intent_detailed
+from orchestration.persona import PersonaContext, infer_persona, persona_prompt_fragment
 
 
 def test_dataclass_roundtrip():
@@ -60,6 +60,7 @@ def test_plan_metadata_carries_persona_from_context():
 # duration of each test, and this test exercises the real function's persona
 # enrichment against a fake provider (no network, no keys).
 from llm_manager import llm_interface as _llm_interface
+
 _REAL_GET_LLM_COMPLETION = _llm_interface.get_llm_completion
 
 

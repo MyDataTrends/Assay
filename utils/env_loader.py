@@ -3,9 +3,9 @@ Environment loader utility.
 
 Loads environment variables from .env file at project root.
 """
+import logging
 import os
 from pathlib import Path
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +29,7 @@ def load_env(env_path: Path = None) -> bool:
         return False
     
     try:
-        with open(env_path, "r") as f:
+        with open(env_path) as f:
             for line in f:
                 line = line.strip()
                 

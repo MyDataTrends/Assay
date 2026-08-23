@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Dict, Any
-import pandas as pd
 import sys
+from pathlib import Path
+from typing import Any
 
-from storage.local_backend import log_run_metadata
-from output.output_formatter import format_output, format_analysis
-from preprocessing.llm_summarizer import generate_summary
+import pandas as pd
+
+from output.output_formatter import format_analysis, format_output
 from preprocessing.llm_analyzer import ask_follow_up_question
-from preprocessing.metadata_parser import parse_metadata, infer_column_meta
+from preprocessing.llm_summarizer import generate_summary
+from preprocessing.metadata_parser import infer_column_meta, parse_metadata
+from storage.local_backend import log_run_metadata
 
 
 class OutputGenerator:
@@ -19,14 +20,14 @@ class OutputGenerator:
         self,
         model,
         predictions,
-        metrics: Dict[str, Any],
-        model_info: Dict[str, Any],
+        metrics: dict[str, Any],
+        model_info: dict[str, Any],
         run_id: str,
         data: pd.DataFrame,
         target_column: str,
         needs_role_review: bool,
         file_name: str,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         sys.modules.pop("streamlit", None)
         from modeling.model_training import save_model
 

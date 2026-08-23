@@ -25,16 +25,18 @@ Usage:
         diag.log_error("Failed to load model", e, context={"model": model_name})
         diag.show_error("Could not load the model. Please check the logs.")
 """
-import streamlit as st
+import json
 import logging
 import traceback
-import json
-from datetime import datetime
-from typing import Optional, Dict, Any, List, Callable
-from functools import wraps
+from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from functools import wraps
 from pathlib import Path
+from typing import Any
+
+import streamlit as st
 
 logger = logging.getLogger(__name__)
 
@@ -46,12 +48,12 @@ class DiagnosticEntry:
     level: str  # "error", "warning", "info"
     operation: str  # What was being attempted
     message: str  # User-friendly message
-    error_type: Optional[str] = None  # Exception class name
-    error_detail: Optional[str] = None  # Exception message
-    traceback: Optional[str] = None  # Full traceback
-    context: Dict[str, Any] = field(default_factory=dict)  # Additional context
+    error_type: str | None = None  # Exception class name
+    error_detail: str | None = None  # Exception message
+    traceback: str | None = None  # Full traceback
+    context: dict[str, Any] = field(default_factory=dict)  # Additional context
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
     
     def to_log_string(self) -> str:
@@ -98,7 +100,7 @@ class DiagnosticsManager:
         self.LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
     
     @property
-    def entries(self) -> List[DiagnosticEntry]:
+    def entries(self) -> list[DiagnosticEntry]:
         """Get all diagnostic entries for this session."""
         return st.session_state[self.SESSION_KEY]["entries"]
     
@@ -108,16 +110,16 @@ class DiagnosticsManager:
         return st.session_state[self.SESSION_KEY]["error_count"]
     
     @property
-    def last_error(self) -> Optional[DiagnosticEntry]:
+    def last_error(self) -> DiagnosticEntry | None:
         """Get the most recent error."""
         return st.session_state[self.SESSION_KEY]["last_error"]
     
     def log_error(
         self,
         operation: str,
-        exception: Optional[Exception] = None,
-        message: Optional[str] = None,
-        context: Optional[Dict[str, Any]] = None,
+        exception: Exception | None = None,
+        message: str | None = None,
+        context: dict[str, Any] | None = None,
         show_in_ui: bool = True,
     ) -> DiagnosticEntry:
         """
@@ -146,7 +148,7 @@ class DiagnosticsManager:
         self,
         operation: str,
         message: str,
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
         show_in_ui: bool = True,
     ) -> DiagnosticEntry:
         """Log a warning."""
@@ -162,7 +164,7 @@ class DiagnosticsManager:
         self,
         operation: str,
         message: str,
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> DiagnosticEntry:
         """Log an info message (no UI display)."""
         return self._log(
@@ -177,9 +179,9 @@ class DiagnosticsManager:
         self,
         level: str,
         operation: str,
-        exception: Optional[Exception] = None,
-        message: Optional[str] = None,
-        context: Optional[Dict[str, Any]] = None,
+        exception: Exception | None = None,
+        message: str | None = None,
+        context: dict[str, Any] | None = None,
         show_in_ui: bool = True,
     ) -> DiagnosticEntry:
         """Internal logging method."""
@@ -240,7 +242,7 @@ class DiagnosticsManager:
         elif entry.level == "warning":
             st.warning(f"⚠️ **{entry.operation}**: {entry.message}")
     
-    def show_error(self, message: str, details: Optional[str] = None):
+    def show_error(self, message: str, details: str | None = None):
         """Show an error message in the UI with optional expandable details."""
         st.error(f"❌ {message}")
         if details:
@@ -251,7 +253,7 @@ class DiagnosticsManager:
         """Show a warning message in the UI."""
         st.warning(f"⚠️ {message}")
     
-    def get_recent_errors(self, n: int = 5) -> List[DiagnosticEntry]:
+    def get_recent_errors(self, n: int = 5) -> list[DiagnosticEntry]:
         """Get the N most recent errors."""
         errors = [e for e in self.entries if e.level == "error"]
         return errors[-n:]
@@ -260,7 +262,7 @@ class DiagnosticsManager:
         """Export diagnostics as a string for bug reports."""
         lines = ["# Assay Diagnostics Report", f"Generated: {datetime.now().isoformat()}", ""]
         
-        lines.append(f"## Summary")
+        lines.append("## Summary")
         lines.append(f"- Total entries: {len(self.entries)}")
         lines.append(f"- Errors: {self.error_count}")
         lines.append(f"- Warnings: {st.session_state[self.SESSION_KEY]['warning_count']}")
@@ -287,7 +289,7 @@ class DiagnosticsManager:
 # Global Access
 # =============================================================================
 
-_diagnostics: Optional[DiagnosticsManager] = None
+_diagnostics: DiagnosticsManager | None = None
 
 
 def get_diagnostics() -> DiagnosticsManager:
@@ -303,7 +305,7 @@ def get_diagnostics() -> DiagnosticsManager:
 # =============================================================================
 
 @contextmanager
-def capture_error(operation: str, context: Optional[Dict[str, Any]] = None, reraise: bool = False):
+def capture_error(operation: str, context: dict[str, Any] | None = None, reraise: bool = False):
     """
     Context manager to capture and log errors.
     

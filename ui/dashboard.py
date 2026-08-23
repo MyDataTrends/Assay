@@ -1,18 +1,20 @@
 # === Ensure project root is in Python path ===
 import sys
 from pathlib import Path
+
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 import os
+
 os.environ.setdefault("STREAMLIT_SERVER_ENABLECORS", "true")
 
-import streamlit as st
-import pandas as pd
 import json
-import hashlib
-from typing import Any, Dict, Optional
+from typing import Any
+
+import pandas as pd
+import streamlit as st
 
 # Configure page - MUST be first Streamlit command
 st.set_page_config(
@@ -23,16 +25,12 @@ st.set_page_config(
 )
 
 # Imports after page config
-from orchestration.orchestrate_workflow import run_workflow
-from orchestration.data_quality_scorer import compute_safety_metrics, summarize_for_display
-from orchestration.analysis_selector import select_analyzer
-from preprocessing.metadata_parser import infer_column_meta, merge_user_labels
-from preprocessing.sanitize import scrub_df
-from storage.local_backend import load_datalake_dfs
-from feedback.ratings import store_rating
-from ui import redaction_banner
-from ui.exploratory_tab import render_exploratory_tab
 from datetime import datetime
+
+from orchestration.data_quality_scorer import compute_safety_metrics, summarize_for_display
+from orchestration.orchestrate_workflow import run_workflow
+from preprocessing.metadata_parser import infer_column_meta
+from ui.exploratory_tab import render_exploratory_tab
 
 # ============================================================================
 # AUTO-SAVE RESULTS
@@ -59,7 +57,7 @@ def _auto_save_results(result: dict, data_name: str) -> Path:
     # Update index file
     index_path = OUTPUT_DIR / "index.json"
     try:
-        with open(index_path, "r") as f:
+        with open(index_path) as f:
             index = json.load(f)
     except:
         index = {"runs": []}
@@ -175,7 +173,7 @@ def llm_status_badge() -> str:
         "1" if st.session_state.get("llm_mode") == "No LLM" else "0"
     )
     try:
-        from llm_manager.llm_interface import is_llm_available, get_active_model_name
+        from llm_manager.llm_interface import get_active_model_name, is_llm_available
         if is_llm_available():
             return f"🟢 LLM: {get_active_model_name()}"
         return "⚪ No LLM — deterministic mode"
@@ -597,8 +595,7 @@ def render_analyze():
 
                         # Auto confound tags from quality signals (P2-3)
                         try:
-                            from orchestration.confound_tags import (
-                                auto_tags_from_result, get_confound_store)
+                            from orchestration.confound_tags import auto_tags_from_result, get_confound_store
                             _auto = auto_tags_from_result(result, data)
                             for _t in _auto:
                                 get_confound_store().add_tag(
@@ -669,16 +666,16 @@ def render_results():
     col1, col2, col3, col4 = st.columns(4)
     
     with col1:
-        st.markdown("""
+        st.markdown(f"""
         <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                     padding: 1rem; border-radius: 0.5rem; text-align: center;">
             <h3 style="margin: 0; color: white;">📊 Dataset</h3>
             <p style="font-size: 1.5rem; margin: 0.5rem 0; color: white; font-weight: bold;">
-                {:,} rows
+                {len(data):,} rows
             </p>
-            <p style="margin: 0; color: rgba(255,255,255,0.8);">{} columns</p>
+            <p style="margin: 0; color: rgba(255,255,255,0.8);">{len(data.columns)} columns</p>
         </div>
-        """.format(len(data), len(data.columns)), unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
     
     with col2:
         analysis_type = result.get("analysis_type", "descriptive")
@@ -938,10 +935,10 @@ def render_results():
 # (glass-box path ported from v1: plan provenance, artifact saves via
 # cascade_execute, interaction logging, feedback buttons).
 
-def _log_chat_interaction(prompt: str, response: str, success: bool) -> Optional[int]:
+def _log_chat_interaction(prompt: str, response: str, success: bool) -> int | None:
     """Log a chat exchange; returns the interaction id (None if unavailable)."""
     try:
-        from llm_learning.interaction_logger import get_interaction_logger, InteractionType
+        from llm_learning.interaction_logger import InteractionType, get_interaction_logger
         return get_interaction_logger().log(
             prompt=prompt,
             response=str(response)[:1000],
@@ -952,13 +949,13 @@ def _log_chat_interaction(prompt: str, response: str, success: bool) -> Optional
         return None
 
 
-def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
+def _chat_respond(prompt: str, data: pd.DataFrame) -> dict[str, Any]:
     """Answer a chat prompt: confound notes, then keyword rung, then planner."""
     # Rung 0: manual confound tags (P2-3) — "this may be confounded by X".
     # Must run before the keyword rung, whose "note/pattern" keywords would
     # otherwise hijack the message.
     try:
-        from orchestration.confound_tags import parse_manual_confound, get_confound_store
+        from orchestration.confound_tags import get_confound_store, parse_manual_confound
         confound_desc = parse_manual_confound(prompt)
     except Exception:
         confound_desc = None
@@ -986,7 +983,7 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
     # regex-only intent decision.
     keyword_eligible = True
     try:
-        from orchestration import classify_intent_detailed, Intent
+        from orchestration import Intent, classify_intent_detailed
         decision = classify_intent_detailed(prompt, llm_fallback=False)
         keyword_eligible = decision.intent in (Intent.DESCRIBE_DATA, Intent.UNKNOWN)
     except Exception:
@@ -1086,7 +1083,7 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
     }
 
 
-def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
+def _render_chat_message(msg: dict[str, Any], idx: int) -> None:
     """Render one chat history entry, with data, provenance, and feedback."""
     role = msg.get("role", "assistant")
     with st.chat_message("user" if role == "user" else "assistant"):
@@ -1164,8 +1161,8 @@ def render_chat():
         pending = st.session_state.get("pending_connector_query")
         if pending:
             try:
-                from orchestration.persona import infer_persona
                 from connectors.registry import get_connector_registry
+                from orchestration.persona import infer_persona
                 persona = infer_persona([pending])
                 registry = get_connector_registry()
                 suggestions = registry.suggest(persona, pending)
@@ -1252,7 +1249,7 @@ def render_chat():
             st.rerun()
 
 
-def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
+def _keyword_chat_response(question: str, data: pd.DataFrame) -> str | None:
     """Deterministic first rung: answer FAQ-shaped questions via keyword rules.
 
     Returns None when no rule matches, so the caller falls through to the
@@ -1266,7 +1263,7 @@ def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
         missing = missing[missing > 0]
         if len(missing) == 0:
             return "Great news! Your data has no missing values."
-        return f"Here are the columns with missing values:\n\n" + "\n".join(
+        return "Here are the columns with missing values:\n\n" + "\n".join(
             f"- **{col}**: {count:,} missing ({count/len(data)*100:.1f}%)"
             for col, count in missing.items()
         )
@@ -1388,7 +1385,6 @@ def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
 def render_settings():
     st.markdown("# ⚙️ Settings")
 
-    from llm_manager.llm_interface import is_llm_available
 
     st.markdown(f"**Status:** {llm_status_badge()}")
     st.caption(
@@ -1495,7 +1491,7 @@ def render_settings():
     st.markdown("### 📊 Current Analysis Configuration")
     st.caption("Set per-run in Analyze → Configure → Advanced Options. "
                "Values below are environment-derived defaults.")
-    from config import MAX_ROWS_FIRST_PASS, MAX_FEATURES_FIRST_PASS
+    from config import MAX_FEATURES_FIRST_PASS, MAX_ROWS_FIRST_PASS
     cfg_col1, cfg_col2, cfg_col3 = st.columns(3)
     cfg_col1.metric("Max rows (first pass)", f"{MAX_ROWS_FIRST_PASS:,}")
     cfg_col2.metric("Max features (first pass)", f"{MAX_FEATURES_FIRST_PASS:,}")

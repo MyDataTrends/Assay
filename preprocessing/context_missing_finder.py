@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Callable, Dict, List, Optional, Tuple
+from collections.abc import Callable
 
 import pandas as pd
 
 
 def find_contextual_missingness(
     df: pd.DataFrame,
-    correlated_fields: Optional[List[Tuple[str, str]]] = None,
-    suspicious_placeholders: Optional[List[str]] = None,
-    rules: Optional[Dict[str, Callable[[pd.Series, pd.DataFrame], pd.Series]]] = None,
-    zero_thresholds: Optional[Dict[str, float]] = None,
-) -> Dict:
+    correlated_fields: list[tuple[str, str]] | None = None,
+    suspicious_placeholders: list[str] | None = None,
+    rules: dict[str, Callable[[pd.Series, pd.DataFrame], pd.Series]] | None = None,
+    zero_thresholds: dict[str, float] | None = None,
+) -> dict:
     """Flag likely missing values based on contextual cues.
 
     Parameters
@@ -110,4 +110,4 @@ if __name__ == "__main__":
     )
 
     print("Flagged cells:", result["flagged_cells"])
-    print("Column summary:", result["column_summary"])  # noqa: T201
+    print("Column summary:", result["column_summary"])

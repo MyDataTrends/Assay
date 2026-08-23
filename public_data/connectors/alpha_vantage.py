@@ -10,9 +10,7 @@ Provides access to:
 API Documentation: https://www.alphavantage.co/documentation/
 Free tier: 25 requests/day, 5 requests/minute
 """
-import os
 import logging
-from typing import List, Optional
 
 import pandas as pd
 import requests
@@ -84,7 +82,7 @@ class AlphaVantageConnector(DataConnector):
         },
     }
     
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: str | None = None):
         super().__init__(api_key)
         if not self.api_key:
             logger.warning(
@@ -92,7 +90,7 @@ class AlphaVantageConnector(DataConnector):
                 "Get a free key at: https://www.alphavantage.co/support/#api-key"
             )
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return list of available financial data series."""
         series_list = []
         
@@ -113,8 +111,8 @@ class AlphaVantageConnector(DataConnector):
         self,
         series_id: str,
         symbol: str = "AAPL",
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         **params
     ) -> pd.DataFrame:
         """
@@ -186,8 +184,8 @@ class AlphaVantageConnector(DataConnector):
     def _parse_time_series(
         self, 
         data: dict, 
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None
+        start_date: str | None = None,
+        end_date: str | None = None
     ) -> pd.DataFrame:
         """Parse time series response."""
         # Find the time series key
@@ -284,7 +282,7 @@ class AlphaVantageConnector(DataConnector):
         return df.sort_values("fiscal_date")
     
     @staticmethod
-    def _safe_float(value) -> Optional[float]:
+    def _safe_float(value) -> float | None:
         """Safely convert value to float."""
         if value is None or value == "None" or value == "-":
             return None

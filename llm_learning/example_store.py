@@ -8,14 +8,13 @@ Features:
 - Action outcome tracking for weighted retrieval
 """
 
-import sqlite3
-import json
+import hashlib
 import logging
+import sqlite3
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, List, Dict, Any, Tuple
-from dataclasses import dataclass, asdict
-import hashlib
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -27,19 +26,19 @@ DEFAULT_MAX_SIZE_MB = 500
 @dataclass
 class Example:
     """A stored example of a successful LLM interaction."""
-    id: Optional[int] = None
+    id: int | None = None
     prompt: str = ""
     code: str = ""
     result: str = ""
     rating: float = 3.0
     intent: str = ""
-    action_id: Optional[str] = None
-    action_success: Optional[bool] = None
+    action_id: str | None = None
+    action_success: bool | None = None
     dataset_context: str = ""
     created_at: str = ""
-    embedding: Optional[List[float]] = None
+    embedding: list[float] | None = None
     
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         d = asdict(self)
         d.pop('embedding', None)  # Don't include embedding in dict
         return d
@@ -59,7 +58,7 @@ class ExampleStore:
     
     def __init__(
         self, 
-        db_path: Optional[Path] = None,
+        db_path: Path | None = None,
         max_examples: int = DEFAULT_MAX_EXAMPLES,
         max_size_mb: int = DEFAULT_MAX_SIZE_MB
     ):
@@ -178,7 +177,7 @@ class ExampleStore:
             conn.commit()
             logger.info(f"Updated action {action_id} success={success}")
     
-    def get_by_intent(self, intent: str, limit: int = 10) -> List[Example]:
+    def get_by_intent(self, intent: str, limit: int = 10) -> list[Example]:
         """Get top examples for an intent type."""
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
@@ -194,7 +193,7 @@ class ExampleStore:
             
             return [self._row_to_example(row) for row in rows]
     
-    def get_top_examples(self, limit: int = 100) -> List[Example]:
+    def get_top_examples(self, limit: int = 100) -> list[Example]:
         """Get the highest-rated examples."""
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
@@ -209,7 +208,7 @@ class ExampleStore:
             
             return [self._row_to_example(row) for row in rows]
     
-    def search_similar(self, prompt: str, limit: int = 5) -> List[Example]:
+    def search_similar(self, prompt: str, limit: int = 5) -> list[Example]:
         """
         Search for similar prompts (basic text matching).
         
@@ -235,7 +234,7 @@ class ExampleStore:
             
             return [self._row_to_example(row) for row in rows]
     
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """Get store statistics."""
         with sqlite3.connect(self.db_path) as conn:
             total = conn.execute("SELECT COUNT(*) FROM examples").fetchone()[0]
@@ -292,7 +291,7 @@ class ExampleStore:
             created_at=row["created_at"]
         )
     
-    def export_for_training(self, min_rating: float = 4.0) -> List[Dict]:
+    def export_for_training(self, min_rating: float = 4.0) -> list[dict]:
         """Export high-quality examples for fine-tuning."""
         examples = []
         
@@ -315,7 +314,7 @@ class ExampleStore:
 
 
 # Singleton access
-_store_instance: Optional[ExampleStore] = None
+_store_instance: ExampleStore | None = None
 
 
 def get_example_store() -> ExampleStore:

@@ -13,8 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents.base import AgentConfig, Priority, TriggerType
-from agents.support import SupportAgent, FAQ_PATH, HIGH_CONFIDENCE, LOW_CONFIDENCE
-
+from agents.support import FAQ_PATH, HIGH_CONFIDENCE, LOW_CONFIDENCE, SupportAgent
 
 # ── Fixtures ──────────────────────────────────────────────────────────
 

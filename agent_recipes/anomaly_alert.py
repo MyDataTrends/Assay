@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 from config import ANOMALY_API
 from utils.net import request_with_retry
@@ -11,7 +11,7 @@ from utils.net import request_with_retry
 logger = logging.getLogger(__name__)
 
 
-def send_anomaly_alert(output: Dict[str, Any]) -> None:
+def send_anomaly_alert(output: dict[str, Any]) -> None:
     """Send an anomaly alert using ``ANOMALY_API``.
 
     Parameters

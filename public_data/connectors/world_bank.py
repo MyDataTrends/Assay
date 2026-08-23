@@ -12,7 +12,6 @@ API Documentation: https://datahelpdesk.worldbank.org/knowledgebase/topics/12558
 Free tier: Unlimited
 """
 import logging
-from typing import List, Optional
 
 import pandas as pd
 import requests
@@ -121,7 +120,7 @@ class WorldBankConnector(DataConnector):
         },
     }
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return list of commonly used World Bank indicators."""
         series_list = []
         
@@ -141,8 +140,8 @@ class WorldBankConnector(DataConnector):
     def fetch_data(
         self,
         series_id: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         countries: str = "all",
         **params
     ) -> pd.DataFrame:

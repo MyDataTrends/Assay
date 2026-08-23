@@ -6,10 +6,11 @@ connects to the broader world of public knowledge (World Bank, FRED, etc.).
 It builds trust by surfacing the "Magic" of automatic enrichment.
 """
 
-import streamlit as st
+import networkx as nx
 import pandas as pd
 import plotly.graph_objects as go
-import networkx as nx
+import streamlit as st
+
 
 def render_data_fabric_tab(df: pd.DataFrame, meta: list = None):
     """
@@ -269,9 +270,10 @@ def render_auto_discovery_section():
     if auto_fetch_clicked and query:
         with st.spinner("🔮 Discovering APIs, generating connector, and fetching data..."):
             try:
-                from mcp_server.discovery_agent import get_discovery_agent
+
                 import pandas as pd
-                import logging
+
+                from mcp_server.discovery_agent import get_discovery_agent
                 
                 # Pass session master password for Kaggle access
                 master_pw = st.session_state.get("kaggle_master_password")
@@ -414,7 +416,7 @@ def render_auto_discovery_section():
                 st.error(f"Search failed: {e}")
                 # Fallback to keyword search
                 try:
-                    from mcp_server.api_registry import search_apis_by_query, get_api
+                    from mcp_server.api_registry import get_api, search_apis_by_query
                     from mcp_server.semantic_router import APIMatch
                     keyword_results = search_apis_by_query(query)
                     results = []
@@ -460,7 +462,7 @@ def render_auto_discovery_section():
                 
                 with col_action:
                     # Auto-Connect button - generates connector automatically
-                    if st.button(f"⚡ Connect", key=f"autoconnect_{api.api_id}", type="primary"):
+                    if st.button("⚡ Connect", key=f"autoconnect_{api.api_id}", type="primary"):
                         st.session_state["auto_connect_target"] = api.api_id
                         st.rerun()
                 
@@ -473,7 +475,7 @@ def render_auto_discovery_section():
             with st.spinner(f"🔧 Generating connector for {target_api_id}..."):
                 try:
                     from mcp_server.api_registry import get_api
-                    from mcp_server.discovery_agent import get_discovery_agent, DiscoveredAPI
+                    from mcp_server.discovery_agent import DiscoveredAPI, get_discovery_agent
                     
                     api_def = get_api(target_api_id)
                     if api_def:

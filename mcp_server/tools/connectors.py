@@ -13,15 +13,14 @@ Supported sources:
 """
 from __future__ import annotations  # Defer type annotation evaluation
 
+import logging
 import os
 import re
-import json
-import logging
 import uuid
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Union, TYPE_CHECKING
 from dataclasses import dataclass
-from urllib.parse import urlparse, parse_qs
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import parse_qs, urlparse
 
 # Lazy import for pandas - only imported when actually needed in tool execution
 if TYPE_CHECKING:
@@ -31,9 +30,9 @@ from . import (
     BaseTool,
     ToolCategory,
     ToolParameter,
+    error_response,
     register_category,
     success_response,
-    error_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -50,15 +49,15 @@ class ConnectionInfo:
     source_type: str  # "database", "file", "cloud", "api"
     provider: str  # "sqlite", "postgresql", "csv", "s3", "rest", etc.
     connection_string: str
-    metadata: Dict[str, Any]
-    connection: Optional[Any] = None  # The actual connection object
+    metadata: dict[str, Any]
+    connection: Any | None = None  # The actual connection object
     
 
 # =============================================================================
 # Data Source Detection
 # =============================================================================
 
-def detect_source_type(connection_string: str) -> Dict[str, Any]:
+def detect_source_type(connection_string: str) -> dict[str, Any]:
     """
     Analyze a connection string and detect the source type.
     
@@ -183,9 +182,9 @@ def detect_source_type(connection_string: str) -> Dict[str, Any]:
 
 def scan_directory_for_data(
     directory: str,
-    extensions: Optional[List[str]] = None,
+    extensions: list[str] | None = None,
     recursive: bool = True
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """
     Scan a directory for data files.
     
@@ -221,7 +220,7 @@ def scan_directory_for_data(
     return results
 
 
-def scan_env_for_connections() -> List[Dict[str, Any]]:
+def scan_env_for_connections() -> list[dict[str, Any]]:
     """
     Scan environment variables for database connection strings.
     
@@ -274,13 +273,12 @@ class BaseConnector:
     
     def disconnect(self, connection: Any) -> None:
         """Close connection."""
-        pass
     
     def test(self, connection: Any) -> bool:
         """Test if connection is working."""
         return True
     
-    def infer_schema(self, connection: Any, target: str) -> Dict[str, Any]:
+    def infer_schema(self, connection: Any, target: str) -> dict[str, Any]:
         """Infer schema from the data source."""
         raise NotImplementedError
     
@@ -288,8 +286,8 @@ class BaseConnector:
         self, 
         connection: Any, 
         query_or_path: str,
-        limit: Optional[int] = None
-    ) -> "pd.DataFrame":
+        limit: int | None = None
+    ) -> pd.DataFrame:
         """Fetch data as DataFrame."""
         raise NotImplementedError
 
@@ -299,7 +297,7 @@ class FileConnector(BaseConnector):
     
     source_type = "file"
     
-    def connect(self, connection_string: str, **kwargs) -> Dict[str, Any]:
+    def connect(self, connection_string: str, **kwargs) -> dict[str, Any]:
         """For files, 'connection' is just the path info."""
         path = Path(connection_string)
         if not path.exists():
@@ -311,7 +309,7 @@ class FileConnector(BaseConnector):
             "size": path.stat().st_size,
         }
     
-    def test(self, connection: Dict[str, Any]) -> bool:
+    def test(self, connection: dict[str, Any]) -> bool:
         """Test if file exists and is readable."""
         return os.path.exists(connection["path"])
 
@@ -323,11 +321,11 @@ class CSVConnector(FileConnector):
     
     def fetch_data(
         self,
-        connection: Dict[str, Any],
+        connection: dict[str, Any],
         query_or_path: str = None,
-        limit: Optional[int] = None,
+        limit: int | None = None,
         **kwargs
-    ) -> "pd.DataFrame":
+    ) -> pd.DataFrame:
         """Load CSV file."""
         import pandas as pd
         path = connection["path"]
@@ -337,7 +335,7 @@ class CSVConnector(FileConnector):
         }
         return pd.read_csv(path, **{k: v for k, v in read_kwargs.items() if v is not None})
     
-    def infer_schema(self, connection: Dict[str, Any], target: str = None) -> Dict[str, Any]:
+    def infer_schema(self, connection: dict[str, Any], target: str = None) -> dict[str, Any]:
         """Infer schema from CSV file."""
         df = self.fetch_data(connection, limit=100)
         return {
@@ -361,12 +359,12 @@ class ExcelConnector(FileConnector):
     
     def fetch_data(
         self,
-        connection: Dict[str, Any],
+        connection: dict[str, Any],
         query_or_path: str = None,
-        limit: Optional[int] = None,
-        sheet_name: Union[str, int] = 0,
+        limit: int | None = None,
+        sheet_name: str | int = 0,
         **kwargs
-    ) -> "pd.DataFrame":
+    ) -> pd.DataFrame:
         """Load Excel file."""
         import pandas as pd
         path = connection["path"]
@@ -375,7 +373,7 @@ class ExcelConnector(FileConnector):
             df = df.head(limit)
         return df
     
-    def infer_schema(self, connection: Dict[str, Any], target: str = None) -> Dict[str, Any]:
+    def infer_schema(self, connection: dict[str, Any], target: str = None) -> dict[str, Any]:
         """Infer schema from Excel file."""
         import pandas as pd
         path = connection["path"]
@@ -402,9 +400,9 @@ class ParquetConnector(FileConnector):
     
     def fetch_data(
         self,
-        connection: Dict[str, Any],
+        connection: dict[str, Any],
         query_or_path: str = None,
-        limit: Optional[int] = None,
+        limit: int | None = None,
         **kwargs
     ) -> pd.DataFrame:
         """Load Parquet file."""
@@ -423,9 +421,9 @@ class JSONConnector(FileConnector):
     
     def fetch_data(
         self,
-        connection: Dict[str, Any],
+        connection: dict[str, Any],
         query_or_path: str = None,
-        limit: Optional[int] = None,
+        limit: int | None = None,
         **kwargs
     ) -> pd.DataFrame:
         """Load JSON file."""
@@ -469,7 +467,7 @@ class SQLiteConnector(BaseConnector):
         except Exception:
             return False
     
-    def infer_schema(self, connection: Any, target: str = None) -> Dict[str, Any]:
+    def infer_schema(self, connection: Any, target: str = None) -> dict[str, Any]:
         """Get SQLite schema."""
         cursor = connection.cursor()
         
@@ -509,7 +507,7 @@ class SQLiteConnector(BaseConnector):
         self,
         connection: Any,
         query_or_path: str,
-        limit: Optional[int] = None,
+        limit: int | None = None,
         **kwargs
     ) -> pd.DataFrame:
         """Execute query and return results."""
@@ -527,7 +525,7 @@ class RESTConnector(BaseConnector):
     source_type = "api"
     provider = "rest"
     
-    def connect(self, connection_string: str, **kwargs) -> Dict[str, Any]:
+    def connect(self, connection_string: str, **kwargs) -> dict[str, Any]:
         """Store API base URL and auth info."""
         return {
             "base_url": connection_string.rstrip("/"),
@@ -535,7 +533,7 @@ class RESTConnector(BaseConnector):
             "auth": kwargs.get("auth"),
         }
     
-    def test(self, connection: Dict[str, Any]) -> bool:
+    def test(self, connection: dict[str, Any]) -> bool:
         """Test API connectivity."""
         try:
             import requests
@@ -550,16 +548,16 @@ class RESTConnector(BaseConnector):
     
     def fetch_data(
         self,
-        connection: Dict[str, Any],
+        connection: dict[str, Any],
         query_or_path: str,
-        limit: Optional[int] = None,
+        limit: int | None = None,
         method: str = "GET",
-        params: Optional[Dict] = None,
+        params: dict | None = None,
         **kwargs
     ) -> pd.DataFrame:
         """Fetch data from REST API."""
-        import requests
         import pandas as pd
+        import requests
         
         # Handle internal auth param (for FRED etc)
         headers = connection.get("headers", {}).copy()
@@ -638,7 +636,7 @@ class RESTConnector(BaseConnector):
 
 
 # Connector registry
-CONNECTORS: Dict[str, BaseConnector] = {
+CONNECTORS: dict[str, BaseConnector] = {
     "csv": CSVConnector(),
     "excel": ExcelConnector(),
     "parquet": ParquetConnector(),
@@ -648,7 +646,7 @@ CONNECTORS: Dict[str, BaseConnector] = {
 }
 
 
-def get_connector(provider: str) -> Optional[BaseConnector]:
+def get_connector(provider: str) -> BaseConnector | None:
     """Get a connector by provider name."""
     return CONNECTORS.get(provider)
 
@@ -674,7 +672,7 @@ class DiscoverDataSourcesTool(BaseTool):
     category = "connectors"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "scan_paths", "array", 
@@ -695,7 +693,7 @@ class DiscoverDataSourcesTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         """
         Execute the tool.
         
@@ -741,7 +739,7 @@ class AnalyzeConnectionStringTool(BaseTool):
     category = "connectors"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "connection_string", "string",
@@ -751,7 +749,7 @@ class AnalyzeConnectionStringTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         cs = arguments["connection_string"]
         result = detect_source_type(cs)
         
@@ -776,7 +774,7 @@ class SuggestConnectionTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "description", "string",
@@ -794,7 +792,7 @@ class SuggestConnectionTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         description = arguments["description"].lower()
         context = arguments.get("context", {})
         
@@ -821,7 +819,7 @@ class SuggestConnectionTool(BaseTool):
                     "path": file_info["path"],
                     "provider": file_info["provider"],
                     "score": score,
-                    "reason": f"Filename contains matching keywords",
+                    "reason": "Filename contains matching keywords",
                 })
         
         for env_conn in env_connections:
@@ -838,7 +836,7 @@ class SuggestConnectionTool(BaseTool):
                     "env_var": env_conn["env_var"],
                     "provider": env_conn["provider"],
                     "score": score,
-                    "reason": f"Environment variable matches keywords",
+                    "reason": "Environment variable matches keywords",
                 })
         
         # Sort by score
@@ -867,7 +865,7 @@ class ConnectFileTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "path", "string",
@@ -886,7 +884,7 @@ class ConnectFileTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         path = arguments["path"]
         options = arguments.get("options", {})
         
@@ -942,7 +940,7 @@ class ConnectDatabaseTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "connection_string", "string",
@@ -957,14 +955,14 @@ class ConnectDatabaseTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         connection_string = arguments["connection_string"]
         db_type = arguments.get("db_type")
         
         # Detect database type
         detected = detect_source_type(connection_string)
         if not detected["valid"] or detected["source_type"] != "database":
-            return error_response(f"Invalid database connection string")
+            return error_response("Invalid database connection string")
         
         provider = db_type or detected["provider"]
         connector = get_connector(provider)
@@ -1007,7 +1005,7 @@ class ConnectAPITool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "url", "string",
@@ -1036,7 +1034,7 @@ class ConnectAPITool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         url = arguments.get("url")
         preset_name = arguments.get("preset")
         auth = arguments.get("auth", {})
@@ -1134,7 +1132,7 @@ class ExecuteQueryTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "connection_id", "string",
@@ -1160,7 +1158,7 @@ class ExecuteQueryTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         connection_id = arguments["connection_id"]
         query = arguments["query"]
         limit = arguments.get("limit", 1000)
@@ -1215,7 +1213,7 @@ class FetchAPIDataTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "connection_id", "string",
@@ -1251,7 +1249,7 @@ class FetchAPIDataTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         connection_id = arguments["connection_id"]
         endpoint = arguments["endpoint"]
         method = arguments.get("method", "GET")
@@ -1323,7 +1321,7 @@ class InferSchemaTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "connection_id", "string",
@@ -1338,7 +1336,7 @@ class InferSchemaTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         connection_id = arguments["connection_id"]
         target = arguments.get("target")
         
@@ -1371,10 +1369,10 @@ class ListConnectionsTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -1400,7 +1398,7 @@ class TestConnectionTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "connection_id", "string",
@@ -1410,7 +1408,7 @@ class TestConnectionTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         connection_id = arguments["connection_id"]
         
         if not session:
@@ -1458,7 +1456,7 @@ class ProfileDataSourceTool(BaseTool):
     category = "connectors"
     requires_session = True
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "dataset_id", "string",
@@ -1468,7 +1466,7 @@ class ProfileDataSourceTool(BaseTool):
             ),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         dataset_id = arguments["dataset_id"]
         
         if not session:
@@ -1528,7 +1526,7 @@ class SuggestToolTool(BaseTool):
     category = "meta"
     requires_session = False
 
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "query", "string",
@@ -1538,7 +1536,7 @@ class SuggestToolTool(BaseTool):
             ),
         ]
 
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         from mcp_server.tools import _tool_categories
 
         query = arguments["query"].lower()
@@ -1595,7 +1593,7 @@ class FetchFredSeriesTool(BaseTool):
     )
     category = "connectors"
 
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter(
                 "series_id", "string",
@@ -1607,8 +1605,11 @@ class FetchFredSeriesTool(BaseTool):
             ToolParameter("end_date", "string", "End date (YYYY-MM-DD)", required=False),
         ]
 
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import os, requests, pandas as pd
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
+        import os
+
+        import pandas as pd
+        import requests
 
         series_id = arguments["series_id"].upper()
         api_key = os.environ.get("FRED_API_KEY")

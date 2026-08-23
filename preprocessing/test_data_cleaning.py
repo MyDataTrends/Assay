@@ -1,5 +1,12 @@
 import pandas as pd
-from preprocessing.data_cleaning import clean_missing_values, normalize_text_columns, remove_duplicates, convert_to_datetime
+
+from preprocessing.data_cleaning import (
+    clean_missing_values,
+    convert_to_datetime,
+    normalize_text_columns,
+    remove_duplicates,
+)
+
 
 def test_clean_missing_values():
     df = pd.DataFrame({'A': [1, None, 2]})

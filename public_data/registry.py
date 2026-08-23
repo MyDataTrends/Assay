@@ -3,7 +3,6 @@ Connector Registry - Manages and discovers data connectors.
 
 Provides functions to register, discover, and retrieve connectors.
 """
-from typing import Dict, List, Optional, Type
 import logging
 
 from public_data.connectors.base import DataConnector
@@ -11,7 +10,7 @@ from public_data.connectors.base import DataConnector
 logger = logging.getLogger(__name__)
 
 # Global registry of connectors
-_CONNECTORS: Dict[str, DataConnector] = {}
+_CONNECTORS: dict[str, DataConnector] = {}
 
 
 def register_connector(connector: DataConnector) -> None:
@@ -25,7 +24,7 @@ def register_connector(connector: DataConnector) -> None:
     logger.info(f"Registered connector: {connector.id} ({connector.name})")
 
 
-def get_connector(connector_id: str) -> Optional[DataConnector]:
+def get_connector(connector_id: str) -> DataConnector | None:
     """
     Get a connector by ID.
     
@@ -38,7 +37,7 @@ def get_connector(connector_id: str) -> Optional[DataConnector]:
     return _CONNECTORS.get(connector_id)
 
 
-def get_all_connectors() -> List[DataConnector]:
+def get_all_connectors() -> list[DataConnector]:
     """
     Get all registered connectors.
     
@@ -48,7 +47,7 @@ def get_all_connectors() -> List[DataConnector]:
     return list(_CONNECTORS.values())
 
 
-def discover_connectors() -> List[str]:
+def discover_connectors() -> list[str]:
     """
     Discover and auto-register available connectors.
     

@@ -7,10 +7,11 @@ Provides a settings interface for:
 - Configuring API keys
 - Downloading open source models
 """
-import streamlit as st
 import os
 from pathlib import Path
-from typing import Optional
+
+import streamlit as st
+
 
 # Lazy imports to avoid circular dependencies
 def _load_env():
@@ -27,7 +28,7 @@ def _get_registry():
 
 
 def _get_provider_base():
-    from llm_manager.providers.base import ProviderType, DOWNLOADABLE_MODELS
+    from llm_manager.providers.base import DOWNLOADABLE_MODELS, ProviderType
     return ProviderType, DOWNLOADABLE_MODELS
 
 
@@ -78,7 +79,8 @@ def render_llm_settings():
                 path = Path(custom_path)
                 if path.exists():
                     if path.is_file() and path.suffix == ".gguf":
-                        from llm_manager.providers.base import ModelInfo, ProviderType as PT
+                        from llm_manager.providers.base import ModelInfo
+                        from llm_manager.providers.base import ProviderType as PT
                         model_info = ModelInfo(
                             id=f"local:{path.stem}",
                             name=path.stem.replace("-", " ").title(),
@@ -237,9 +239,9 @@ def render_llm_settings():
             try:
                 from mcp_server.credential_manager import (
                     get_kaggle_credential_status,
-                    store_kaggle_credentials,
                     get_kaggle_credentials,
-                    has_kaggle_credentials
+                    has_kaggle_credentials,
+                    store_kaggle_credentials,
                 )
                 
                 status = get_kaggle_credential_status()
@@ -273,12 +275,12 @@ def render_llm_settings():
                                 pass
                         
                         if password_verified:
-                            st.success(f"🔓 Unlocked for this session")
+                            st.success("🔓 Unlocked for this session")
                             st.caption(f"Username: {username}")
                             
                             # Option to clear credentials
                             if st.button("🗑️ Clear stored credentials", key="clear_kaggle"):
-                                from mcp_server.credential_manager import CredentialManager, KAGGLE_API_ID
+                                from mcp_server.credential_manager import KAGGLE_API_ID, CredentialManager
                                 cred_mgr = CredentialManager()
                                 cred_mgr.delete_credential(KAGGLE_API_ID)
                                 st.session_state.pop("kaggle_unlocked", None)
@@ -286,7 +288,7 @@ def render_llm_settings():
                                 st.success("Cleared! Re-enter credentials below.")
                                 st.rerun()
                         else:
-                            st.warning(f"🔒 Credentials stored (encrypted)")
+                            st.warning("🔒 Credentials stored (encrypted)")
                             st.caption(f"Username: {username}")
                             
                             # Unlock form
@@ -310,7 +312,7 @@ def render_llm_settings():
                             
                             with col2:
                                 if st.button("🗑️ Clear & re-enter"):
-                                    from mcp_server.credential_manager import CredentialManager, KAGGLE_API_ID
+                                    from mcp_server.credential_manager import KAGGLE_API_ID, CredentialManager
                                     cred_mgr = CredentialManager()
                                     cred_mgr.delete_credential(KAGGLE_API_ID)
                                     st.session_state.pop("kaggle_unlocked", None)
@@ -495,7 +497,7 @@ def render_llm_settings():
             
             with col3:
                 if st.button("Download", key=f"dl_{model_id}"):
-                    from llm_manager.downloader import download_model, create_model_info_for_download
+                    from llm_manager.downloader import create_model_info_for_download, download_model
                     
                     progress_bar = st.progress(0)
                     status_text = st.empty()

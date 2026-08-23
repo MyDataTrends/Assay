@@ -16,7 +16,7 @@ import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from utils.logging import get_logger
 
@@ -37,7 +37,7 @@ _MANUAL_PATTERN = re.compile(
 class ConfoundTagStore:
     """CRUD for confound tags in the cascade learning database."""
 
-    def __init__(self, db_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None = None):
         self.db_path = Path(db_path) if db_path else _LEARNING_DB
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
@@ -61,8 +61,8 @@ class ConfoundTagStore:
         self,
         project_id: str,
         description: str,
-        domain: Optional[str] = None,
-        artifact_id: Optional[str] = None,
+        domain: str | None = None,
+        artifact_id: str | None = None,
         severity: str = "medium",
     ) -> int:
         """Store a confound tag; returns its row id."""
@@ -84,9 +84,9 @@ class ConfoundTagStore:
     def get_tags(
         self,
         project_id: str,
-        domain: Optional[str] = None,
+        domain: str | None = None,
         limit: int = 20,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Fetch tags for a project, optionally filtered by domain, newest first."""
         query = ("SELECT id, project_id, artifact_id, domain, description, "
                  "severity, created_at FROM confound_tags WHERE project_id = ?")
@@ -102,7 +102,7 @@ class ConfoundTagStore:
         return [dict(r) for r in rows]
 
 
-def parse_manual_confound(text: str) -> Optional[str]:
+def parse_manual_confound(text: str) -> str | None:
     """Extract a confound description from a chat message, or None.
 
     Matches phrasings like "note that this finding may be confounded by
@@ -115,13 +115,13 @@ def parse_manual_confound(text: str) -> Optional[str]:
     return cleaned.strip() or None
 
 
-def auto_tags_from_result(result: Dict[str, Any], data=None) -> List[Dict[str, str]]:
+def auto_tags_from_result(result: dict[str, Any], data=None) -> list[dict[str, str]]:
     """Derive confound tags from an analysis result's quality signals.
 
     Specific over generic (ADR-005): each tag names the exact issue observed.
     Returns a list of {description, severity} dicts (not yet persisted).
     """
-    tags: List[Dict[str, str]] = []
+    tags: list[dict[str, str]] = []
 
     # Missing data — name the worst offending columns
     if data is not None:
@@ -175,7 +175,7 @@ def auto_tags_from_result(result: Dict[str, Any], data=None) -> List[Dict[str, s
     return tags
 
 
-_store: Optional[ConfoundTagStore] = None
+_store: ConfoundTagStore | None = None
 
 
 def get_confound_store() -> ConfoundTagStore:

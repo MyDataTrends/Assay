@@ -9,15 +9,15 @@ Usage:
     cred_mgr.store_credential("fred", "your-api-key", master_password="...")
     api_key = cred_mgr.get_credential("fred", master_password="...")
 """
-import os
-import json
 import base64
 import hashlib
-import secrets
+import json
 import logging
-from pathlib import Path
-from typing import Optional, Dict, Any
+import os
+import secrets
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +39,7 @@ class APICredential:
     encrypted_key: str
     salt: str
     created_at: str
-    last_used: Optional[str] = None
+    last_used: str | None = None
 
 
 class CredentialManager:
@@ -51,7 +51,7 @@ class CredentialManager:
     - Base64 obfuscation as fallback (not secure, but better than plaintext)
     """
     
-    def __init__(self, storage_path: Optional[Path] = None):
+    def __init__(self, storage_path: Path | None = None):
         """Initialize credential manager."""
         if storage_path is None:
             self.storage_path = Path.home() / ".assay" / "credentials.json"
@@ -62,16 +62,16 @@ class CredentialManager:
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
         
         # Load existing credentials
-        self._credentials: Dict[str, Dict[str, Any]] = {}
+        self._credentials: dict[str, dict[str, Any]] = {}
         self._load_credentials()
     
     def _load_credentials(self) -> None:
         """Load credentials from storage."""
         if self.storage_path.exists():
             try:
-                with open(self.storage_path, "r") as f:
+                with open(self.storage_path) as f:
                     self._credentials = json.load(f)
-            except (json.JSONDecodeError, IOError) as e:
+            except (OSError, json.JSONDecodeError) as e:
                 logger.warning(f"Failed to load credentials: {e}")
                 self._credentials = {}
     
@@ -83,7 +83,7 @@ class CredentialManager:
             # Set restrictive permissions on Unix
             if os.name != 'nt':
                 os.chmod(self.storage_path, 0o600)
-        except IOError as e:
+        except OSError as e:
             logger.error(f"Failed to save credentials: {e}")
             raise
     
@@ -138,7 +138,7 @@ class CredentialManager:
         api_id: str, 
         api_key: str, 
         master_password: str,
-        metadata: Optional[Dict[str, Any]] = None
+        metadata: dict[str, Any] | None = None
     ) -> None:
         """
         Store an API credential securely.
@@ -167,7 +167,7 @@ class CredentialManager:
         self, 
         api_id: str, 
         master_password: str
-    ) -> Optional[str]:
+    ) -> str | None:
         """
         Retrieve an API credential.
         
@@ -204,7 +204,7 @@ class CredentialManager:
         """Check if a credential exists for an API."""
         return api_id in self._credentials
     
-    def list_credentials(self) -> list[Dict[str, Any]]:
+    def list_credentials(self) -> list[dict[str, Any]]:
         """List all stored credentials (without the actual keys)."""
         return [
             {
@@ -225,7 +225,7 @@ class CredentialManager:
             return True
         return False
     
-    def check_env_fallback(self, api_id: str, env_var: str) -> Optional[str]:
+    def check_env_fallback(self, api_id: str, env_var: str) -> str | None:
         """
         Check environment variable as fallback for credential.
         
@@ -244,8 +244,8 @@ def get_or_prompt_credential(
     api_name: str,
     env_var: str,
     signup_url: str,
-    master_password: Optional[str] = None,
-) -> Dict[str, Any]:
+    master_password: str | None = None,
+) -> dict[str, Any]:
     """
     Get a credential or return info needed to prompt user.
     
@@ -331,7 +331,7 @@ def store_kaggle_credentials(
     return True
 
 
-def get_kaggle_credentials(master_password: str) -> Optional[Dict[str, str]]:
+def get_kaggle_credentials(master_password: str) -> dict[str, str] | None:
     """
     Retrieve Kaggle credentials.
     
@@ -353,7 +353,7 @@ def get_kaggle_credentials(master_password: str) -> Optional[Dict[str, str]]:
     kaggle_json = Path.home() / ".kaggle" / "kaggle.json"
     if kaggle_json.exists():
         try:
-            with open(kaggle_json, "r") as f:
+            with open(kaggle_json) as f:
                 data = json.load(f)
                 if "username" in data and "key" in data:
                     return {"username": data["username"], "key": data["key"], "source": "kaggle_json"}
@@ -384,7 +384,7 @@ def has_kaggle_credentials() -> bool:
     kaggle_json = Path.home() / ".kaggle" / "kaggle.json"
     if kaggle_json.exists():
         try:
-            with open(kaggle_json, "r") as f:
+            with open(kaggle_json) as f:
                 data = json.load(f)
                 if "username" in data and "key" in data:
                     return True
@@ -396,7 +396,7 @@ def has_kaggle_credentials() -> bool:
     return cred_mgr.has_credential(KAGGLE_API_ID)
 
 
-def get_kaggle_credential_status() -> Dict[str, Any]:
+def get_kaggle_credential_status() -> dict[str, Any]:
     """
     Get status of Kaggle credentials for UI display.
     
@@ -415,7 +415,7 @@ def get_kaggle_credential_status() -> Dict[str, Any]:
     kaggle_json = Path.home() / ".kaggle" / "kaggle.json"
     if kaggle_json.exists():
         try:
-            with open(kaggle_json, "r") as f:
+            with open(kaggle_json) as f:
                 data = json.load(f)
                 if "username" in data and "key" in data:
                     return {
