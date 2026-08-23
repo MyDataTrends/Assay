@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -134,6 +135,8 @@ class SentinelAgent(BaseAgent):
                 [sys.executable, "-m", "pytest", "--tb=short", "-q"],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 cwd=str(PROJECT_ROOT),
                 timeout=900,
             )
@@ -195,8 +198,13 @@ class SentinelAgent(BaseAgent):
                 cmd,
                 capture_output=True,
                 text=True,
+                # Without an explicit codec these decode as cp1252 on Windows
+                # and ruff's output raises UnicodeDecodeError, which silently
+                # reported zero issues while thousands existed.
+                encoding="utf-8",
+                errors="replace",
                 cwd=str(PROJECT_ROOT),
-                timeout=60,
+                timeout=120,
             )
 
             output = (proc.stdout or "") + (proc.stderr or "")
@@ -204,7 +212,12 @@ class SentinelAgent(BaseAgent):
                 return {"issues": -1, "clean": False, "available": False,
                         "output_tail": "ruff not installed"}
 
-            issues = proc.stdout.count("\n") if proc.stdout else 0
+            # Prefer ruff's own count ("Found N errors"); fall back to lines
+            match = re.search(r"Found (\d+) error", output)
+            if match:
+                issues = int(match.group(1))
+            else:
+                issues = proc.stdout.count("\n") if proc.stdout else 0
 
             return {
                 "issues": issues,
