@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +27,12 @@ class OutputGenerator:
         needs_role_review: bool,
         file_name: str,
     ) -> dict[str, Any]:
-        sys.modules.pop("streamlit", None)
+        # NOTE: this used to pop "streamlit" from sys.modules before pickling
+        # the model. Inside the running dashboard that corrupts Streamlit —
+        # the next rerun re-imports it and dies with "DeltaGeneratorSingleton
+        # instance already exists!", so the app crashed after every completed
+        # analysis. Model pickling is handled by utils.safe_pickle and does
+        # not need streamlit unloaded.
         from modeling.model_training import save_model
 
         save_model(model, "best_model", run_id)
