@@ -249,18 +249,23 @@ class MCPServer:
             JSON-RPC response object
         """
         request_id = request.get("id")
-        
+
         try:
             # Validate request
             if "jsonrpc" not in request or request["jsonrpc"] != "2.0":
                 return self._error_response(request_id, INVALID_REQUEST, "Invalid JSON-RPC version")
-            
+
             method = request.get("method")
             params = request.get("params", {})
-            
+
             if not method:
                 return self._error_response(request_id, INVALID_REQUEST, "Missing method")
-            
+
+            # JSON-RPC notifications (no id) must be accepted silently and
+            # never answered — e.g. the MCP handshake's notifications/initialized.
+            if request_id is None and method.startswith("notifications/"):
+                return None
+
             # Route to appropriate handler
             result = await self._route_method(method, params)
             
@@ -455,9 +460,22 @@ class MCPServer:
     # Stdio Transport
     # =========================================================================
     
-    async def run_stdio(self) -> None:
+    def run_stdio(self) -> None:
+        """Serve JSON-RPC over stdio (blocking; owns its event loop).
+
+        Reading stdin happens synchronously on the main thread, and each
+        request is driven to completion on a single event loop. Two Windows
+        constraints forced this shape:
+
+        * connect_read_pipe() cannot register a console/pipe handle with the
+          Proactor loop (WinError 6).
+        * A background thread parked in a blocking stdin read stalls the
+          Proactor loop, so awaited tool handlers did not complete until the
+          client disconnected — every tool call appeared to hang for exactly
+          as long as the client held stdin open.
+        """
         logger.info("Starting MCP server (stdio transport)")
-        
+
         if sys.stdin.isatty():
             logger.error(
                 "Stdio transport requires redirected pipes. "
@@ -466,58 +484,61 @@ class MCPServer:
             return
 
         self._running = True
-        
-        reader = asyncio.StreamReader()
-        protocol = asyncio.StreamReaderProtocol(reader)
-        
-        await asyncio.get_event_loop().connect_read_pipe(
-            lambda: protocol, sys.stdin
-        )
-        
-        writer_transport, writer_protocol = await asyncio.get_event_loop().connect_write_pipe(
-            asyncio.streams.FlowControlMixin, sys.stdout
-        )
-        writer = asyncio.StreamWriter(
-            writer_transport, writer_protocol, reader, asyncio.get_event_loop()
-        )
-        
-        while self._running:
-            try:
-                # Read line (JSON-RPC message)
-                line = await reader.readline()
-                if not line:
-                    break
-                
-                # Parse request
+        loop = asyncio.new_event_loop()
+        try:
+            while self._running:
                 try:
-                    request = json.loads(line.decode('utf-8'))
-                except json.JSONDecodeError as e:
-                    response = self._error_response(None, PARSE_ERROR, str(e))
-                    await self._write_response(writer, response)
-                    continue
-                
-                # Handle request
-                response = await self.handle_request(request)
-                await self._write_response(writer, response)
-                
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                logger.error(f"Stdio error: {e}")
-                response = self._error_response(None, INTERNAL_ERROR, str(e))
-                await self._write_response(writer, response)
-        
+                    line = sys.stdin.readline()
+                    if not line:  # EOF: client disconnected
+                        break
+                    line = line.strip()
+                    if not line:
+                        continue
+
+                    # Parse request
+                    try:
+                        request = json.loads(line)
+                    except json.JSONDecodeError as e:
+                        self._write_response_sync(
+                            self._error_response(None, PARSE_ERROR, str(e)))
+                        continue
+
+                    # Handle request on this loop, to completion
+                    response = loop.run_until_complete(self.handle_request(request))
+                    self._write_response_sync(response)
+
+                except KeyboardInterrupt:
+                    break
+                except Exception as e:
+                    logger.error(f"Stdio error: {e}")
+                    try:
+                        self._write_response_sync(
+                            self._error_response(None, INTERNAL_ERROR, str(e)))
+                    except OSError:
+                        break  # stdout is gone; the client is no longer there
+        finally:
+            loop.close()
+
         logger.info("MCP server (stdio) stopped")
-    
+
+    def _write_response_sync(self, response: Optional[Dict[str, Any]]) -> None:
+        """Write one JSON-RPC response line to stdout.
+
+        Notifications produce no response — handle_request returns None for
+        them, and nothing must be written.
+        """
+        if response is None:
+            return
+        sys.stdout.write(json.dumps(response) + "\n")
+        sys.stdout.flush()
+
     async def _write_response(
-        self, 
-        writer: asyncio.StreamWriter, 
-        response: Dict[str, Any]
+        self,
+        writer: Optional[asyncio.StreamWriter],
+        response: Optional[Dict[str, Any]],
     ) -> None:
-        """Write a JSON-RPC response."""
-        data = json.dumps(response) + "\n"
-        writer.write(data.encode('utf-8'))
-        await writer.drain()
+        """Async shim kept for the HTTP path and existing callers/tests."""
+        self._write_response_sync(response)
     
     # =========================================================================
     # HTTP Transport
@@ -673,20 +694,21 @@ def main():
     # Create server
     server = create_server()
     
-    async def run():
-        if args.transport == "stdio":
-            await server.run_stdio()
-        elif args.transport == "http":
-            await server.run_http(args.host, args.port)
-        else:
-            # Run both
-            await asyncio.gather(
-                server.run_stdio(),
-                server.run_http(args.host, args.port)
-            )
-    
     try:
-        asyncio.run(run())
+        if args.transport == "stdio":
+            # Blocking; owns its own event loop (see run_stdio docstring)
+            server.run_stdio()
+        elif args.transport == "http":
+            asyncio.run(server.run_http(args.host, args.port))
+        else:
+            # Serve HTTP on a background thread, stdio on the main thread
+            import threading
+
+            threading.Thread(
+                target=lambda: asyncio.run(server.run_http(args.host, args.port)),
+                daemon=True,
+            ).start()
+            server.run_stdio()
     except KeyboardInterrupt:
         server.stop()
 

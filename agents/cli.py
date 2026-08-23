@@ -14,6 +14,11 @@ import argparse
 import sys
 import time
 
+# Windows consoles default to cp1252, which cannot print the status emoji
+if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 from agents.base import AgentResult, BaseAgent
 from agents.config import load_agent_configs, get_agent_config
 from utils.logging import get_logger
