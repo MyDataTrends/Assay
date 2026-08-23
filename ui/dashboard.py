@@ -1098,7 +1098,48 @@ def render_chat():
     st.markdown("# 💬 Chat with Your Data")
 
     if st.session_state.data is None:
-        st.warning("⚠️ No data loaded. Please upload a file first to chat about it.")
+        # Mine stage (P2-4): no data yet — suggest public data sources
+        st.info("No data loaded yet. Describe what you're investigating and "
+                "I'll suggest public data sources — or upload a CSV from the sidebar.")
+        no_data_q = st.chat_input("What are you investigating? (e.g. 'unemployment rate trends')")
+        if no_data_q:
+            st.session_state.pending_connector_query = no_data_q
+        pending = st.session_state.get("pending_connector_query")
+        if pending:
+            try:
+                from orchestration.persona import infer_persona
+                from connectors.registry import get_connector_registry
+                persona = infer_persona([pending])
+                registry = get_connector_registry()
+                suggestions = registry.suggest(persona, pending)
+                datasets = registry.search(pending, limit=5)
+            except Exception as e:
+                suggestions, datasets = [], []
+                st.error(f"Connector registry unavailable: {e}")
+
+            if not suggestions and not datasets:
+                st.warning("I couldn't map that to a known public data source. "
+                           "Try economic or demographic terms, or upload a CSV.")
+            else:
+                st.markdown(f"*Your question:* **{pending}**")
+                for sugg in suggestions:
+                    st.markdown(f"**{sugg.name}** — {sugg.reason}")
+                for ds in datasets:
+                    ds_col1, ds_col2 = st.columns([4, 1])
+                    ds_col1.markdown(
+                        f"`{ds.dataset_id}` — **{ds.name}** ({ds.frequency})  \n"
+                        f"{ds.description[:100]}"
+                    )
+                    if ds_col2.button("Fetch", key=f"fetch_{ds.dataset_id}"):
+                        try:
+                            fetched = registry.fetch(ds.dataset_id)
+                            st.session_state.data = fetched
+                            st.session_state.data_name = ds.name
+                            st.session_state.pending_connector_query = None
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Fetch failed: {e} — is the API key set "
+                                     "(e.g. FRED_API_KEY)?")
         if st.button("← Go to Home"):
             st.session_state.page = "home"
             st.rerun()
