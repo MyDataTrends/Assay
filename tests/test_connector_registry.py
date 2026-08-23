@@ -56,7 +56,7 @@ def test_fetch_routes_to_connector_and_returns_dataframe():
     assert len(df) == 1
 
 
-def test_fetched_frame_is_planner_ready():
+def test_fetched_frame_is_planner_ready(isolated_learner):
     """A fetched frame drives a CascadePlanner query end-to-end."""
     from ui.chat_logic import cascade_execute
 

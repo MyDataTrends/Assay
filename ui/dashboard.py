@@ -168,6 +168,12 @@ if "analysis_running" not in st.session_state:
 # ============================================================================
 def llm_status_badge() -> str:
     """One-line honest LLM status shared by the sidebar and settings page."""
+    # Derive the process-level opt-out from THIS session's choice on every
+    # rerun: the badge is correct the moment the setting changes, and a stale
+    # opt-out from a previous browser session can't leak into a new one.
+    os.environ["ASSAY_DISABLE_LLM"] = (
+        "1" if st.session_state.get("llm_mode") == "No LLM" else "0"
+    )
     try:
         from llm_manager.llm_interface import is_llm_available, get_active_model_name
         if is_llm_available():

@@ -96,7 +96,7 @@ def test_notebook_runs_without_data_file():
         exec(compile(src, "<cell>", "exec"), namespace)  # must not raise
 
 
-def test_end_to_end_from_cascade_execute():
+def test_end_to_end_from_cascade_execute(isolated_learner):
     """A real planner run converts to a valid notebook."""
     from ui.chat_logic import cascade_execute
 

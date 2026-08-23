@@ -1144,20 +1144,28 @@ Example: [{{"operation": "fill_missing", "params": {{"strategy": "mean"}}}}]
                 if col_name in columns:
                     continue
 
-                # If string and not found -> try fuzzy match
+                # If string and not found -> case-insensitive exact match first
+                # (learned inputs often carry a different case than the live
+                # frame, and difflib scores 'UNRATE' vs 'unrate' at 0.0),
+                # then fuzzy match for typos.
                 if isinstance(col_name, str):
-                    import difflib
-                    matches = difflib.get_close_matches(col_name, list(columns), n=1, cutoff=0.8)
-                    if matches:
-                        logger.info(f"Auto-correcting column '{col_name}' to '{matches[0]}'")
+                    lower_map = {c.lower(): c for c in columns if isinstance(c, str)}
+                    fixed = lower_map.get(col_name.lower())
+                    if fixed is None:
+                        import difflib
+                        matches = difflib.get_close_matches(
+                            col_name.lower(), list(lower_map), n=1, cutoff=0.8)
+                        fixed = lower_map[matches[0]] if matches else None
+                    if fixed:
+                        logger.info(f"Auto-correcting column '{col_name}' to '{fixed}'")
                         # Fix in inputs
                         if arg_name == "by" and isinstance(inputs["by"], list):
                              # tricky to update list in place without index
                              idx = inputs["by"].index(col_name)
-                             inputs["by"][idx] = matches[0]
+                             inputs["by"][idx] = fixed
                         else:
-                             inputs[arg_name] = matches[0]
-                        corrections.append(f"{arg_name}: '{col_name}' -> '{matches[0]}'")
+                             inputs[arg_name] = fixed
+                        corrections.append(f"{arg_name}: '{col_name}' -> '{fixed}'")
                     else:
                         logger.warning(f"Column '{col_name}' not found for tool '{tool_name}' argument '{arg_name}'")
         return corrections
