@@ -79,9 +79,9 @@ storage/         — Local + S3 backends, session DB
 tagging/         — Category management
 tests/           — Test suite (~60 test files)
 tools/           — Alignment drift monitor, dependency checker
-ui/              — Streamlit frontend. dashboard.py is canonical (v2 shell); chat_logic,
-                   nl_query, action_center, teach_logic, learning_progress, replay_failures
-                   are v1-only surfaces pending re-port (see Current State & Known Gaps)
+ui/              — Streamlit frontend. dashboard.py is canonical (v2 shell); agent_control
+                   backs the standalone ops_center.py admin app; teach_logic,
+                   learning_progress, replay_failures are unmounted panels pending re-port
 utils/           — Logging, security, metrics, safe pickle, usage tracker
 visualization/   — Smart chart selection + rendering
 ```
@@ -126,11 +126,14 @@ python -m examples.full_demo
   toggles honored per run. Descriptive-stats fallback remains the safety net.
 - **Chat page** routes: confound recorder → deterministic keyword rung → CascadePlanner
   via `chat_logic.cascade_execute`, with glass-box provenance, feedback buttons,
-  persona inference, and notebook export. `legacy/dashboard_v1.py` is retired reference
-  only (its chat imports now hit the degraded "chat unavailable" branch).
-- `modeling/llm_dynamic_analyzer.py` remains only as the engine behind
-  `ui/action_center.py` and `ui/agent_control.py` (v1-era surfaces not mounted in v2)
-  — consolidate or retire per `docs/planner_consolidation_plan.md`.
+  persona inference, and notebook export. `legacy/dashboard_v1.py`, `ui/action_center.py`,
+  `ui/nl_query.py`, and `legacy/unused/` were retired 2026-08-22 (v1 chat/code-gen
+  superseded by the planner's `custom_python` tool; engine lives in
+  `orchestration/analysis_codegen.py`). `legacy/Data_Intake/` stays — `cli.py`'s
+  ingest command imports it.
+- `modeling/llm_dynamic_analyzer.py` is no longer imported by any UI surface; it
+  remains as a library (LLM codegen + fallback analyzer) pending final consolidation
+  per `docs/planner_consolidation_plan.md`.
 - **Learning loops closed** for: learned intent patterns (`method="learned"` in routing),
   tool weights (fallback promotion in plan building), learned-pattern `fail_count`.
   Still write-only: ExampleStore, interaction ratings, `role_corrections` — see

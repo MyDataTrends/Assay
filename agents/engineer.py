@@ -78,8 +78,8 @@ class EngineerAgent(BaseAgent):
             "test_pattern": None,
         },
         "nl_query": {
-            "key_file": "ui/nl_query.py",
-            "endgame": "RAG-augmented NL code gen with autocomplete and history recall",
+            "key_file": "orchestration/analysis_codegen.py",
+            "endgame": "RAG-augmented NL code gen via the planner's custom_python tool",
             "test_pattern": None,
         },
         "data_fabric": {

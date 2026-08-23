@@ -52,7 +52,7 @@ The combination of these two files is your ground truth. Where they conflict, AR
 
 **Learned routing is live:** `classify_intent_detailed()` consults learned intent patterns (`method="learned"`) and `CascadePlanner._apply_tool_weights()` can promote a step's fallback tool. Keep `evals/` deterministic — its `_NoOp` learner stub must keep covering any new learner calls in the hot path.
 
-**Remaining v1 surfaces:** `ui/action_center.py` and `ui/agent_control.py` still import `dynamic_analyze` and are not mounted in the v2 shell — consolidation is tracked in `docs/planner_consolidation_plan.md`, not here.
+**Retired v1 surfaces:** `legacy/dashboard_v1.py`, `ui/action_center.py`, `ui/nl_query.py`, and `legacy/unused/` are deleted (2026-08-22). `ui/agent_control.py` is live — it backs the standalone `ops_center.py` admin app and routes through `orchestration.orchestrate_workflow.run_workflow`. `legacy/Data_Intake/` is load-bearing for `cli.py`'s ingest command.
 
 ---
 
