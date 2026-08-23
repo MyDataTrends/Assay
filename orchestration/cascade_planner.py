@@ -114,6 +114,7 @@ class RoutingDecision:
 
     method values:
       - "regex":   a deterministic INTENT_PATTERNS rule won
+      - "learned": a learned intent pattern (plan_learner.intent_patterns) won
       - "llm":     the LLM fallback supplied the intent
       - "default": nothing matched; intent is UNKNOWN (or a weak regex guess)
     """
@@ -229,6 +230,32 @@ def classify_intent_detailed(query: str, llm_fallback: bool = True) -> RoutingDe
             best_intent = intent
 
     logger.debug(f"Classified intent: {best_intent.value} (confidence: {best_score:.2f})")
+
+    # Learned-pattern fallback: patterns harvested from successful executions
+    # (plan_learner.intent_patterns). Deterministic — no LLM call — so it runs
+    # before the LLM rung and regardless of llm_fallback.
+    if best_intent == Intent.UNKNOWN or best_score < 0.5:
+        try:
+            from orchestration.plan_learner import get_learner
+
+            learned = get_learner().match_intent(query)
+            if learned:
+                intent_value, learned_conf = learned
+                for i in Intent:
+                    if i.value == intent_value and i != Intent.UNKNOWN:
+                        logger.info(
+                            f"Learned pattern classified intent as: {i.value} "
+                            f"(confidence: {learned_conf:.2f})"
+                        )
+                        return RoutingDecision(
+                            intent=i,
+                            confidence=learned_conf,
+                            method="learned",
+                            scores=scores,
+                            matched_patterns=matched_patterns,
+                        )
+        except Exception as e:
+            logger.debug(f"Learned intent lookup failed: {e}")
 
     # LLM Fallback for classification
     if llm_fallback and (best_intent == Intent.UNKNOWN or best_score < 0.5):
@@ -510,6 +537,12 @@ class CascadePlanner:
                     plan_source = "llm"
                 logger.info(f"Used LLM to generate plan for intent: {intent.value}")
 
+        # Step 2.5: learned tool weights (read side of the feedback loop).
+        # When history shows a step's fallback tool clearly outperforming its
+        # primary for this intent, promote the fallback to primary and demote
+        # the primary to fallback. Provenance goes in step.metadata.
+        self._apply_tool_weights(steps, intent)
+
         # Generate plan ID
         plan_id = hashlib.md5(f"{query}{datetime.now().isoformat()}".encode()).hexdigest()[:12]
 
@@ -529,6 +562,39 @@ class CascadePlanner:
         logger.debug(f"Created plan {plan_id} with {len(steps)} steps")
         return plan
     
+    # Minimum weight advantage before learned history overrides a template's
+    # tool ordering — prevents flapping on a handful of noisy observations.
+    TOOL_SWAP_MARGIN = 0.15
+
+    def _apply_tool_weights(self, steps: List[PlanStep], intent: Intent) -> None:
+        """Let learned tool weights choose between a step's primary and fallback tool."""
+        try:
+            from orchestration.plan_learner import get_learner
+
+            learner = get_learner()
+            for step in steps:
+                if not step.fallback_tool:
+                    continue
+                primary_w = learner.get_tool_weight(step.tool, intent.value)
+                fallback_w = learner.get_tool_weight(step.fallback_tool, intent.value)
+                if fallback_w - primary_w >= self.TOOL_SWAP_MARGIN:
+                    step.metadata["tool_weight_swap"] = {
+                        "promoted": step.fallback_tool,
+                        "demoted": step.tool,
+                        "weights": {
+                            step.tool: round(primary_w, 3),
+                            step.fallback_tool: round(fallback_w, 3),
+                        },
+                    }
+                    logger.info(
+                        f"Tool weights promoted {step.fallback_tool} over "
+                        f"{step.tool} for intent {intent.value} "
+                        f"({fallback_w:.2f} vs {primary_w:.2f})"
+                    )
+                    step.tool, step.fallback_tool = step.fallback_tool, step.tool
+        except Exception as e:
+            logger.debug(f"Tool weight application skipped: {e}")
+
     def execute(self, plan: ExecutionPlan, context: Optional[Dict[str, Any]] = None) -> ExecutionResult:
         """
         Execute a plan with retry logic and feedback.

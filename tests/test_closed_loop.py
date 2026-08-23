@@ -1,4 +1,6 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import MagicMock, patch, ANY
 import pandas as pd
 import sys
@@ -8,8 +10,10 @@ import os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from orchestration.cascade_planner import (
-    CascadePlanner, Intent, PlanStep, ExecutionPlan, RoutingDecision,
+    CascadePlanner, Intent, PlanStep, ExecutionPlan, ExecutionResult,
+    PlanStatus, RoutingDecision, classify_intent_detailed,
 )
+from orchestration.plan_learner import PlanLearner
 
 class TestClosedLoop(unittest.TestCase):
     def setUp(self):
@@ -77,6 +81,93 @@ class TestClosedLoop(unittest.TestCase):
             # Verify fallback to LLM
             mock_llm_gen.assert_called_once()
             self.assertEqual(len(plan.steps), 1)
+
+class TestFeedbackLoopReadSide(unittest.TestCase):
+    """P1-3: learning written to SQLite must influence runtime behaviour."""
+
+    def setUp(self):
+        # ignore_cleanup_errors: sqlite handles can outlive the test on Windows
+        self._tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.learner = PlanLearner(db_path=Path(self._tmp.name) / "learning.db")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _successful_plan(self, intent, query, tool="filter_rows", plan_source="template"):
+        step = PlanStep(
+            step_id="step_1", action="a", tool=tool, inputs={},
+            expected_output="", status=PlanStatus.SUCCESS, execution_time_ms=5,
+        )
+        plan = ExecutionPlan(
+            plan_id="p1", intent=intent, query=query, steps=[step],
+            metadata={"plan_source": plan_source},
+        )
+        result = ExecutionResult(plan_id="p1", success=True, steps_completed=1, total_steps=1)
+        return plan, result
+
+    def test_learned_intent_pattern_routes_with_method_learned(self):
+        """A query with no deterministic regex match is classified via a
+        learned intent pattern with method='learned' on repeat."""
+        query = "crosstab regions against performance"
+        # Baseline: no deterministic rule matches this phrasing
+        with patch("orchestration.plan_learner.get_learner", return_value=self.learner):
+            baseline = classify_intent_detailed(query, llm_fallback=False)
+            self.assertEqual(baseline.method, "default")
+
+            # Simulate a prior successful execution classified as AGGREGATE
+            plan, result = self._successful_plan(Intent.AGGREGATE, query)
+            self.learner.learn_from_execution(plan, result)
+
+            decision = classify_intent_detailed(query, llm_fallback=False)
+
+        self.assertEqual(decision.intent, Intent.AGGREGATE)
+        self.assertEqual(decision.method, "learned")
+        self.assertGreaterEqual(decision.confidence, 0.6)
+
+    def test_intent_patterns_not_learned_from_failures(self):
+        plan, _ = self._successful_plan(Intent.AGGREGATE, "crosstab regions against performance")
+        failed = ExecutionResult(plan_id="p1", success=False, steps_completed=0, total_steps=1)
+        self.learner.learn_from_execution(plan, failed)
+        self.assertIsNone(self.learner.match_intent("crosstab regions against performance"))
+
+    def test_tool_weights_promote_fallback_tool(self):
+        """Historical failures of a primary tool promote its fallback."""
+        # data_profiler keeps failing for describe_data; basic_stats keeps working
+        for _ in range(5):
+            self.learner._update_tool_weight("data_profiler", "describe_data", False, 10)
+            self.learner._update_tool_weight("basic_stats", "describe_data", True, 10)
+
+        planner = CascadePlanner()
+        with patch("orchestration.plan_learner.get_learner", return_value=self.learner):
+            plan = planner.plan("describe the dataset", {"df": pd.DataFrame({"a": [1]})})
+
+        step = plan.steps[0]
+        self.assertEqual(step.tool, "basic_stats")
+        self.assertEqual(step.fallback_tool, "data_profiler")
+        self.assertIn("tool_weight_swap", step.metadata)
+
+    def test_tool_weights_no_swap_without_history(self):
+        planner = CascadePlanner()
+        with patch("orchestration.plan_learner.get_learner", return_value=self.learner):
+            plan = planner.plan("describe the dataset", {"df": pd.DataFrame({"a": [1]})})
+        step = plan.steps[0]
+        self.assertEqual(step.tool, "data_profiler")
+        self.assertNotIn("tool_weight_swap", step.metadata)
+
+    def test_negative_feedback_deweights_learned_pattern(self):
+        """A learned pattern that starts failing drops below the suggestion gate."""
+        query = "filter rows where sales > 100"
+        plan, result = self._successful_plan(Intent.FILTER, query)
+        self.learner.learn_from_execution(plan, result)
+        self.assertIsNotNone(self.learner.get_suggested_plan("filter", query))
+
+        # Same plan now sourced from the learned pattern — and it fails
+        failed_plan, _ = self._successful_plan(Intent.FILTER, query, plan_source="learned")
+        failed_result = ExecutionResult(plan_id="p2", success=False, steps_completed=0, total_steps=1)
+        self.learner.learn_from_execution(failed_plan, failed_result)
+
+        self.assertIsNone(self.learner.get_suggested_plan("filter", query))
+
 
 if __name__ == "__main__":
     unittest.main()

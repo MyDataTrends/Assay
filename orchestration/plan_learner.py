@@ -98,6 +98,7 @@ class PlanLearner:
         # In-memory caches
         self._pattern_cache: Dict[str, List[LearnedPattern]] = {}
         self._weight_cache: Dict[str, ToolWeight] = {}
+        self._intent_regex_cache: Dict[str, Dict[str, Any]] = {}  # pattern_id -> row
         self._cache_loaded = False
     
     def _init_db(self):
@@ -186,6 +187,16 @@ class PlanLearner:
                         failures=row["failures"],
                         avg_execution_time_ms=row["avg_execution_time_ms"],
                     )
+
+                # Load learned intent regex patterns
+                cursor = conn.execute("SELECT * FROM intent_patterns")
+                for row in cursor:
+                    self._intent_regex_cache[row["pattern_id"]] = {
+                        "intent": row["intent"],
+                        "regex_pattern": row["regex_pattern"],
+                        "specificity": row["specificity"],
+                        "hit_count": row["hit_count"],
+                    }
             
             self._cache_loaded = True
             logger.debug(f"Loaded {len(self._pattern_cache)} intent patterns and {len(self._weight_cache)} tool weights")
@@ -225,12 +236,14 @@ class PlanLearner:
         # negative feedback so a stale learned pattern stops being suggested.
         if result.success:
             self._learn_pattern(plan, context, resolved_inputs_map)
+            # 3. Learn new intent pattern from query — successful runs only,
+            # and never for UNKNOWN (learning 'unknown' patterns would poison
+            # the learned-intent lookup in classify_intent_detailed).
+            if plan.intent.value != "unknown":
+                self._learn_intent_pattern(plan.query, plan.intent.value)
         elif plan.metadata.get("plan_source") == "learned":
             self._record_pattern_failure(plan.intent.value, plan.query)
 
-        # 3. Learn new intent pattern from query
-        self._learn_intent_pattern(plan.query, plan.intent.value)
-        
         logger.debug(f"Learned from execution: {plan.plan_id} (success: {result.success})")
     
     def _update_tool_weight(
@@ -397,7 +410,7 @@ class PlanLearner:
         
         pattern_id = hashlib.md5(f"{intent}:{regex_pattern}".encode()).hexdigest()[:12]
         specificity = len(tokens) / 10  # More tokens = more specific
-        
+
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.execute("""
@@ -408,6 +421,19 @@ class PlanLearner:
                 conn.commit()
         except Exception as e:
             logger.debug(f"Failed to save intent pattern: {e}")
+            return
+
+        # Keep the in-memory cache in step with the write
+        cached = self._intent_regex_cache.get(pattern_id)
+        if cached:
+            cached["hit_count"] += 1
+        else:
+            self._intent_regex_cache[pattern_id] = {
+                "intent": intent,
+                "regex_pattern": regex_pattern,
+                "specificity": specificity,
+                "hit_count": 1,
+            }
     
     def _query_to_pattern(self, query: str) -> str:
         """Convert a query to a generalizable regex pattern."""
@@ -444,6 +470,47 @@ class PlanLearner:
     # Public Query API
     # =========================================================================
     
+    def match_intent(self, query: str) -> Optional[Tuple[str, float]]:
+        """Match a query against learned intent regex patterns.
+
+        This is the read side of the intent_patterns table: patterns are
+        written by _learn_intent_pattern() on successful executions and
+        consulted here by classify_intent_detailed() before its LLM fallback.
+
+        Returns:
+            (intent_value, confidence) for the best match, or None.
+        """
+        self._load_cache()
+        if not self._intent_regex_cache:
+            return None
+
+        normalized = query.lower().strip()
+        best_intent: Optional[str] = None
+        best_score = 0.0
+
+        for row in self._intent_regex_cache.values():
+            if row["intent"] == "unknown":
+                continue
+            try:
+                if not re.search(row["regex_pattern"], normalized):
+                    continue
+            except re.error:
+                continue
+            # Confidence grows with repeat observations and pattern specificity,
+            # capped below deterministic-regex territory so INTENT_PATTERNS
+            # rules always outrank learned ones when both match.
+            score = min(
+                0.9,
+                0.6 + 0.05 * min(row["hit_count"], 4) + 0.2 * min(row["specificity"], 0.5),
+            )
+            if score > best_score:
+                best_score = score
+                best_intent = row["intent"]
+
+        if best_intent is None:
+            return None
+        return best_intent, round(best_score, 4)
+
     def get_learned_patterns(self, intent: str) -> List[LearnedPattern]:
         """Get learned patterns for an intent, sorted by confidence."""
         self._load_cache()
