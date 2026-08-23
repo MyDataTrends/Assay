@@ -4,6 +4,8 @@ Now unified with the central llm_manager.
 """
 
 import logging
+import threading
+import time
 import pandas as pd
 from typing import Optional, Dict
 
@@ -15,6 +17,8 @@ from config import (
     LLM_TEMPERATURE,
     LLM_MAX_INPUT_CHARS,
     LLM_NON_PRINTABLE_THRESHOLD,
+    LLM_CACHE_TTL,
+    LLM_MAX_CONCURRENCY,
 )
 
 # Import unified interface
@@ -43,20 +47,46 @@ def _guard_input(text: str) -> str:
     return red
 
 
+# Repeated identical prompts are common (retries, multi-step pipelines re-asking
+# the same schema question), and a local model serves them slowly. The cap keeps
+# concurrent generations bounded, which matters for single-process local models.
+_CACHE: Dict[tuple, tuple] = {}
+_CACHE_LOCK = threading.Lock()
+_CONCURRENCY = threading.Semaphore(max(1, LLM_MAX_CONCURRENCY))
+
+
 def llm_completion(prompt: str, max_tokens: int = LLM_TOKEN_BUDGET) -> str:
     """
     Get completion from the central LLM manager.
-    Wrapper for backward compatibility.
+
+    Results are cached for ``LLM_CACHE_TTL`` seconds and concurrent calls are
+    capped at ``LLM_MAX_CONCURRENCY``. Failures are never cached.
     """
     try:
         prompt = _guard_input(prompt)
     except ValueError:
         return "LLM input rejected"
 
+    key = (prompt, max_tokens)
+    now = time.monotonic()
+
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
+        if hit is not None:
+            cached_at, value = hit
+            if now - cached_at < LLM_CACHE_TTL:
+                return value
+            del _CACHE[key]
+
     try:
-        return get_llm_completion(prompt, max_tokens=max_tokens)
+        with _CONCURRENCY:
+            result = get_llm_completion(prompt, max_tokens=max_tokens)
     except Exception as exc:
         return f"LLM error: {exc}"
+
+    with _CACHE_LOCK:
+        _CACHE[key] = (time.monotonic(), result)
+    return result
 
 
 def preprocess_data_with_llm(data, task: str = "text-classification"):

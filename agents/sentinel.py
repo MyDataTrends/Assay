@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -126,12 +127,15 @@ class SentinelAgent(BaseAgent):
     def _run_tests(self) -> Dict[str, Any]:
         """Run pytest and capture results."""
         try:
+            # sys.executable, not bare "python": the latter resolves to
+            # whatever is first on PATH, which is usually not the venv that
+            # has pytest and the project's dependencies installed.
             proc = subprocess.run(
-                ["python", "-m", "pytest", "--tb=short", "-q"],
+                [sys.executable, "-m", "pytest", "--tb=short", "-q"],
                 capture_output=True,
                 text=True,
                 cwd=str(PROJECT_ROOT),
-                timeout=300,
+                timeout=900,
             )
             output = proc.stdout + proc.stderr
 
@@ -174,9 +178,14 @@ class SentinelAgent(BaseAgent):
         return passed, failed, errors, total
 
     def _run_linter(self, changed_files: List[str] = None) -> Dict[str, Any]:
-        """Run ruff linter and capture results."""
+        """Run ruff linter and capture results.
+
+        A linter that could not run reports available=False and is never
+        treated as clean: a QA gate must not award confidence for a check
+        that did not happen.
+        """
         try:
-            cmd = ["python", "-m", "ruff", "check"]
+            cmd = [sys.executable, "-m", "ruff", "check"]
             if changed_files:
                 cmd.extend(changed_files)
             else:
@@ -190,17 +199,25 @@ class SentinelAgent(BaseAgent):
                 timeout=60,
             )
 
+            output = (proc.stdout or "") + (proc.stderr or "")
+            if "No module named" in output:
+                return {"issues": -1, "clean": False, "available": False,
+                        "output_tail": "ruff not installed"}
+
             issues = proc.stdout.count("\n") if proc.stdout else 0
 
             return {
                 "issues": issues,
                 "clean": proc.returncode == 0,
+                "available": True,
                 "output_tail": proc.stdout[-300:] if proc.stdout and len(proc.stdout) > 300 else (proc.stdout or ""),
             }
         except FileNotFoundError:
-            return {"issues": -1, "clean": True, "output_tail": "ruff not installed"}
+            return {"issues": -1, "clean": False, "available": False,
+                    "output_tail": "ruff not installed"}
         except Exception as exc:
-            return {"issues": -1, "clean": True, "output_tail": str(exc)}
+            return {"issues": -1, "clean": False, "available": False,
+                    "output_tail": str(exc)}
 
     def _calculate_confidence(self, test_results: Dict, lint_results: Dict) -> int:
         """
@@ -228,11 +245,13 @@ class SentinelAgent(BaseAgent):
             else:
                 score += 1
 
-        # Lint score (0-2)
-        if lint_results.get("clean"):
-            score += 2
-        elif lint_results.get("issues", 0) < 5:
-            score += 1
+        # Lint score (0-2). An unavailable linter scores nothing — it is an
+        # unknown, not a pass.
+        if lint_results.get("available", True):
+            if lint_results.get("clean"):
+                score += 2
+            elif lint_results.get("issues", 0) < 5:
+                score += 1
 
         # Error score (0-2)
         if test_results.get("errors", 0) == 0:

@@ -39,7 +39,8 @@ dependencies = [
     "structlog",
     "scipy>=1.13.0",
     "pillow",
-    "openpyxl==3.0.10",
+    # pandas>=2.2 requires openpyxl>=3.1.0; the old pin broke all .xlsx uploads
+    "openpyxl>=3.1.0",
     "fuzzywuzzy==0.18.0",
     # Security pins
     "urllib3>=2.6.3",
