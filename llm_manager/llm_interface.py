@@ -14,6 +14,15 @@ from typing import Optional, List, Dict, Any
 logger = logging.getLogger(__name__)
 
 
+def _llm_disabled() -> bool:
+    """Explicit user opt-out ("No LLM" in settings). Read at call time."""
+    try:
+        from config import get_bool
+        return get_bool("ASSAY_DISABLE_LLM", False)
+    except Exception:
+        return False
+
+
 def get_llm_completion(
     prompt: str,
     max_tokens: int = 512,
@@ -33,6 +42,9 @@ def get_llm_completion(
     Returns:
         Generated text, or empty string if no LLM available
     """
+    if _llm_disabled():
+        return ""
+
     # Try LLM Manager first
     try:
         from llm_manager.registry import get_registry
@@ -135,6 +147,9 @@ def is_llm_available() -> bool:
     
     Loading happens lazily when the user actually runs a query.
     """
+    if _llm_disabled():
+        return False
+
     # Check if gguf files exist (most reliable check)
     try:
         from pathlib import Path

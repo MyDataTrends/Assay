@@ -36,12 +36,14 @@ def orchestrate_workflow(
     run_id: str | None = None,
     diagnostics_config: dict | None = None,
     analysis_type: str | None = None,
+    enrich: bool = True,
 ):
     """Entry point for running the workflow via ``WorkflowManager``.
 
     ``analysis_type`` is the user's analysis-mode selection: "auto",
     "descriptive", or "predictive". Note this is distinct from ``category``,
-    which is a data-domain tag consumed by semantic enrichment.
+    which is a data-domain tag consumed by semantic enrichment. ``enrich``
+    gates the public-data enrichment step (Advanced Options checkbox).
     """
     df = None
     if datalake_dfs:
@@ -78,7 +80,8 @@ def orchestrate_workflow(
     result = manager.preprocess_and_cache(diagnostics_config)
     if result:
         return result
-    manager.enrich_with_public_data()
+    if enrich:
+        manager.enrich_with_public_data()
 
     warning = None
     if user_id:
@@ -145,7 +148,13 @@ def orchestrate_workflow(
     manager.trigger_agent_actions()
     return manager.result or {}
 
-def run_workflow(data: pd.DataFrame, target: str = None, analysis_type: str = None):
+def run_workflow(
+    data: pd.DataFrame,
+    target: str = None,
+    analysis_type: str = None,
+    diagnostics_config: dict = None,
+    enrich: bool = True,
+):
     """
     UI entry point for "Start Analysis".
 
@@ -157,6 +166,9 @@ def run_workflow(data: pd.DataFrame, target: str = None, analysis_type: str = No
         data (pd.DataFrame): The input dataset for processing.
         target (str, optional): The target column name. Defaults to None.
         analysis_type (str, optional): "auto", "descriptive", or "predictive".
+        diagnostics_config (dict, optional): Per-run diagnostics toggles
+            forwarded to WorkflowManager.preprocess_and_cache.
+        enrich (bool): Whether to run public-data enrichment.
 
     Returns:
         dict: The result of the workflow execution.
@@ -186,6 +198,8 @@ def run_workflow(data: pd.DataFrame, target: str = None, analysis_type: str = No
             datalake_dfs={file_name: data},
             target_column=target,
             analysis_type=analysis_type,
+            diagnostics_config=diagnostics_config,
+            enrich=enrich,
         )
 
         if result and not result.get('error'):

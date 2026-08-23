@@ -129,6 +129,11 @@ def _quick_model_search(X, y, task: str):
 
     candidates = []
     allowlist = MODEL_ALLOWLIST.get(task, [])
+    # 'Advanced models' UI toggle: read at call time so settings apply to the
+    # next run without a reload. Disabling leaves the linear baselines.
+    from config import get_bool
+    if not get_bool("ASSAY_ADVANCED_MODELS", True):
+        allowlist = [m for m in allowlist if m not in ("lightgbm", "xgboost")]
     if task == "classification":
         from sklearn.linear_model import LogisticRegression
 

@@ -166,8 +166,20 @@ if "analysis_running" not in st.session_state:
 # ============================================================================
 # SIDEBAR NAVIGATION
 # ============================================================================
+def llm_status_badge() -> str:
+    """One-line honest LLM status shared by the sidebar and settings page."""
+    try:
+        from llm_manager.llm_interface import is_llm_available, get_active_model_name
+        if is_llm_available():
+            return f"🟢 LLM: {get_active_model_name()}"
+        return "⚪ No LLM — deterministic mode"
+    except Exception:
+        return "⚪ LLM status unavailable"
+
+
 with st.sidebar:
     st.markdown("## 🦉 Assay")
+    st.caption(llm_status_badge())
     st.markdown("---")
     
     # Navigation
@@ -451,7 +463,7 @@ def render_analyze():
         )
         st.session_state.analysis_type = _ANALYSIS_TYPE_LABELS.get(analysis_type, "auto")
         
-        # Advanced options
+        # Advanced options (session-state keys are read at Start Analysis time)
         with st.expander("⚙️ Advanced Options"):
             col1, col2 = st.columns(2)
             with col1:
@@ -459,7 +471,7 @@ def render_analyze():
                 st.checkbox("Auto-enrich with public data", value=True, key="enable_enrichment")
             with col2:
                 st.checkbox("Run diagnostics", value=True, key="enable_diagnostics")
-                st.checkbox("Generate business summary", value=True, key="enable_summary")
+                st.checkbox("Advanced models (LightGBM/XGBoost)", value=True, key="advanced_models")
     
     with tab4:
         st.markdown("### 🚀 Run Analysis")
@@ -475,11 +487,28 @@ def render_analyze():
         if st.button("🚀 Start Analysis", type="primary"):
             with st.spinner("Analyzing your data... This may take a moment."):
                 try:
+                    # Apply Advanced Options: flags are read at call time by the
+                    # modeling layer, so they take effect on this run.
+                    os.environ["ENABLE_SHAP_EXPLANATIONS"] = (
+                        "1" if st.session_state.get("enable_shap", True) else "0"
+                    )
+                    os.environ["ASSAY_ADVANCED_MODELS"] = (
+                        "1" if st.session_state.get("advanced_models", True) else "0"
+                    )
+                    run_diag = st.session_state.get("enable_diagnostics", True)
+                    diagnostics_config = {
+                        "check_misalignment": run_diag,
+                        "score_imputations": run_diag,
+                        "monitor_drift": run_diag,
+                    }
+
                     # Run the workflow
                     result = run_workflow(
                         data,
                         target=st.session_state.get("target_column"),
                         analysis_type=st.session_state.get("analysis_type", "auto"),
+                        diagnostics_config=diagnostics_config,
+                        enrich=st.session_state.get("enable_enrichment", True),
                     )
                     st.session_state.result = result
                     
@@ -1090,43 +1119,132 @@ def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
 # ============================================================================
 def render_settings():
     st.markdown("# ⚙️ Settings")
-    
+
+    from llm_manager.llm_interface import is_llm_available
+
+    st.markdown(f"**Status:** {llm_status_badge()}")
+    st.caption(
+        "Without an LLM, Assay still runs the full deterministic pipeline "
+        "(profiling, modeling, charts). LLM features — natural-language "
+        "answers, generated analysis code, business summaries — need one."
+    )
+    st.markdown("---")
     st.markdown("### 🤖 LLM Configuration")
-    
-    col1, col2 = st.columns(2)
-    with col1:
-        st.checkbox("Enable Local LLM", value=os.getenv("ENABLE_LOCAL_LLM", "").lower() == "true")
-        st.checkbox("Auto-download LLM Model", value=os.getenv("AUTO_DOWNLOAD_LLM", "").lower() == "true")
-    
-    with col2:
-        st.checkbox("Enable SHAP Explanations", value=True)
-        st.checkbox("Enable Prometheus Metrics", value=os.getenv("ENABLE_PROMETHEUS", "").lower() == "true")
-    
+
+    _MODES = ["Local model (GGUF)", "Bring your own key", "No LLM"]
+    mode = st.radio("LLM mode", _MODES, key="llm_mode",
+                    horizontal=True)
+
+    # "No LLM" is an explicit, honest opt-out enforced in llm_interface
+    os.environ["ASSAY_DISABLE_LLM"] = "1" if mode == "No LLM" else "0"
+
+    try:
+        from llm_manager.registry import get_registry
+        registry = get_registry()
+    except Exception as e:
+        st.error(f"LLM registry unavailable: {e}")
+        registry = None
+
+    if mode == "Local model (GGUF)" and registry is not None:
+        local_models = registry.get_local_models()
+        active = registry.get_active_model()
+        if local_models:
+            names = [m.name for m in local_models]
+            default_idx = next(
+                (i for i, m in enumerate(local_models) if active and m.id == active.id), 0
+            )
+            chosen = st.selectbox("Local model", names, index=default_idx)
+            chosen_model = local_models[names.index(chosen)]
+            st.caption(
+                f"Context window: {chosen_model.context_length:,} tokens"
+                + (f" · {chosen_model.size_gb:.1f} GB" if chosen_model.size_gb else "")
+            )
+            if st.button("Use this model"):
+                if registry.set_active_model(chosen_model.id):
+                    st.success(f"Active model: {chosen_model.name}")
+                else:
+                    st.error("Could not activate model — see logs.")
+        else:
+            st.info("No local GGUF models found. Drop a .gguf file in "
+                    "`adm/llm_backends/local_model/` or rescan.")
+        if st.button("🔄 Rescan local models"):
+            found = registry.scan_local_models()
+            st.success(f"Scan complete — {found} model(s) registered.")
+            st.rerun()
+
+    elif mode == "Bring your own key" and registry is not None:
+        st.caption("Keys are held in this session's environment only — they are "
+                   "not written to disk or logged.")
+        key_col1, key_col2 = st.columns(2)
+        with key_col1:
+            openai_key = st.text_input("OpenAI API key", type="password", key="byok_openai")
+            if openai_key:
+                os.environ["OPENAI_API_KEY"] = openai_key
+        with key_col2:
+            anthropic_key = st.text_input("Anthropic API key", type="password", key="byok_anthropic")
+            if anthropic_key:
+                os.environ["ANTHROPIC_API_KEY"] = anthropic_key
+
+        cloud_models = registry.get_cloud_models() + registry.get_ollama_models()
+        if cloud_models:
+            active = registry.get_active_model()
+            names = [m.name for m in cloud_models]
+            default_idx = next(
+                (i for i, m in enumerate(cloud_models) if active and m.id == active.id), 0
+            )
+            chosen = st.selectbox("Provider model", names, index=default_idx)
+            chosen_model = cloud_models[names.index(chosen)]
+            if st.button("Use this model"):
+                if registry.set_active_model(chosen_model.id):
+                    st.success(f"Active model: {chosen_model.name}")
+                else:
+                    st.error("Could not activate model — see logs.")
+
+        if st.button("🔌 Test connection"):
+            with st.spinner("Testing..."):
+                try:
+                    from llm_manager.llm_interface import get_llm_completion
+                    reply = get_llm_completion(
+                        "Reply with exactly: OK", max_tokens=5, temperature=0.0
+                    )
+                    if reply.strip():
+                        st.success(f"Connection works — model replied: {reply.strip()[:40]}")
+                    else:
+                        st.error("No response. Check the key, model selection, and network.")
+                except Exception as e:
+                    st.error(f"Connection failed: {e}")
+
+    elif mode == "No LLM":
+        st.info(
+            "LLM features are off. Unavailable until re-enabled: chat "
+            "natural-language answers, LLM plan fallback for novel queries, "
+            "generated analysis code, and business summaries. Everything "
+            "deterministic keeps working."
+        )
+
     st.markdown("---")
-    
-    st.markdown("### 📊 Analysis Settings")
-    
-    st.slider("Max rows for first pass", 1000, 100000, 25000, step=1000)
-    st.slider("Model time budget (seconds)", 10, 300, 60, step=10)
-    
+
+    st.markdown("### 📊 Current Analysis Configuration")
+    st.caption("Set per-run in Analyze → Configure → Advanced Options. "
+               "Values below are environment-derived defaults.")
+    from config import MAX_ROWS_FIRST_PASS, MAX_FEATURES_FIRST_PASS
+    cfg_col1, cfg_col2, cfg_col3 = st.columns(3)
+    cfg_col1.metric("Max rows (first pass)", f"{MAX_ROWS_FIRST_PASS:,}")
+    cfg_col2.metric("Max features (first pass)", f"{MAX_FEATURES_FIRST_PASS:,}")
+    cfg_col3.metric("Local data dir", os.getenv("LOCAL_DATA_DIR", "local_data"))
+
     st.markdown("---")
-    
-    st.markdown("### 📁 Data Directories")
-    st.text_input("Local Data Directory", value=os.getenv("LOCAL_DATA_DIR", "local_data"))
-    st.text_input("Log Directory", value=os.getenv("LOG_DIR", "logs"))
-    
-    st.markdown("---")
-    
+
     st.markdown("### ℹ️ About")
     st.info("""
     **Assay Analytics** v1.0
-    
+
     An AI-powered data analysis platform featuring:
     - Automatic model selection
     - Semantic data enrichment
     - Local LLM integration
     - SHAP explanations
-    
+
     Built with Streamlit, scikit-learn, and ❤️
     """)
 

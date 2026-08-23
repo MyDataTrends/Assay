@@ -1,4 +1,4 @@
-from config.feature_flags import ENABLE_HEAVY_EXPLANATIONS, ENABLE_SHAP_EXPLANATIONS
+from config import get_bool
 from preprocessing.llm_preprocessor import preprocess_data_with_llm
 from preprocessing.llm_analyzer import analyze_dataset, score_dataset_similarity
 from preprocessing.data_cleaning import (
@@ -29,12 +29,14 @@ def get_model_explanations(model, X):
         except Exception:  # pragma: no cover
             explanations["coefficients"] = list(coef)
 
-    if not ENABLE_HEAVY_EXPLANATIONS:
+    # Flags are read at call time (not import time) so the settings page can
+    # toggle them for the next run without a process restart.
+    if not get_bool("ENABLE_HEAVY_EXPLANATIONS", True):
         explanations["explanations_disabled"] = True
         return explanations
 
     # SHAP explanations - controlled by separate flag for granular control
-    if not ENABLE_SHAP_EXPLANATIONS:
+    if not get_bool("ENABLE_SHAP_EXPLANATIONS", True):
         return explanations
 
     try:  # optional dependency
