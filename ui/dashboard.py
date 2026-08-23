@@ -634,22 +634,30 @@ def render_results():
                 top_col = numeric_cols[0]
                 st.dataframe(data.nlargest(10, top_col)[[top_col]], hide_index=True)
     
-    # Feature importances if available
-    explanations = result.get("model_info", {}).get("explanations", {})
-    fi = explanations.get("feature_importances") or explanations.get("coefficients") or explanations.get("shap_importance")
-    if fi is not None:
-        st.markdown("### 🎯 Feature Importance")
-        try:
-            if isinstance(fi, list) and len(fi) > 0:
-                # Create feature importance chart
-                feature_names = list(data.columns)[:len(fi)]
-                fi_df = pd.DataFrame({
-                    'Feature': feature_names,
-                    'Importance': fi[:len(feature_names)]
-                }).sort_values('Importance', ascending=True).tail(10)
-                st.bar_chart(fi_df.set_index('Feature'))
-        except:
-            st.info("Could not display feature importances")
+    # Feature importance (canonical top-level key, normalized by orchestrate_workflow)
+    st.markdown("### 🎯 Feature Importance")
+    fi = result.get("feature_importance")
+    if isinstance(fi, dict) and fi:
+        import plotly.express as px
+
+        fi_sorted = sorted(fi.items(), key=lambda kv: abs(kv[1]), reverse=True)[:15]
+        # Reverse so the highest-importance bar renders at the top
+        labels = [name for name, _ in fi_sorted][::-1]
+        values = [score for _, score in fi_sorted][::-1]
+        fig = px.bar(
+            x=values,
+            y=labels,
+            orientation="h",
+            labels={"x": "Importance", "y": "Feature"},
+            template="plotly_dark",
+        )
+        fig.update_layout(margin=dict(l=10, r=10, t=10, b=10), height=max(240, 28 * len(labels)))
+        st.plotly_chart(fig, width="stretch")
+    else:
+        st.info(
+            "Feature importance isn't available for this analysis — descriptive "
+            "runs and some model types don't produce importance scores."
+        )
     
     # ========== KEY FINDINGS ==========
     st.markdown("---")

@@ -146,6 +146,7 @@ class AnalyzerSelector:
         res = {
             "output": formatted_output,
             "analysis": formatted_analysis,
+            "analysis_type": suitability["task"],
             "metrics": metrics_history,
             "recommended_models": model_recommendations,
             "actions": [],

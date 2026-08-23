@@ -119,6 +119,29 @@ def orchestrate_workflow(
     manager.generate_outputs()
     if manager.result and warning:
         manager.result["warning"] = warning
+
+    # Surface feature importance as a canonical top-level dict {feature: score}.
+    # The trained wrapper carries raw explanation lists plus the post-preprocessing
+    # feature names; without this normalization the UI has nothing to render.
+    if manager.result and manager.best_model is not None:
+        expl = getattr(manager.best_model, "explanations", None) or {}
+        names = getattr(manager.best_model, "feature_names", None) or []
+        values = (
+            expl.get("feature_importances")
+            or expl.get("shap_importance")
+            or expl.get("coefficients")
+        )
+        # Linear-model coefficients can arrive as a single-row 2-D list
+        if isinstance(values, list) and len(values) == 1 and isinstance(values[0], list):
+            values = values[0]
+        if values and len(names) == len(values):
+            try:
+                manager.result["feature_importance"] = {
+                    str(n): float(v) for n, v in zip(names, values)
+                }
+            except (TypeError, ValueError):
+                pass
+
     manager.trigger_agent_actions()
     return manager.result or {}
 

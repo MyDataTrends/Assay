@@ -228,7 +228,8 @@ def train_model(X, y, datalake_dfs):
 
     text_model = TextModel(model)
     text_model.training_warnings = training_errors if training_errors else None
-    
+    text_model.feature_names = list(X_processed.columns)
+
     # Get explanations with error handling
     try:
         text_model.explanations = get_model_explanations(model, X_processed)

@@ -211,6 +211,7 @@ class WorkflowManager:
     def generate_outputs(self) -> None:
         if self.best_model is None or self.best_predictions is None:
             return
+        prior = self.result or {}
         generator = OutputGenerator()
         self.result = generator.generate(
             self.best_model,
@@ -223,6 +224,9 @@ class WorkflowManager:
             self.needs_role_review,
             self.file_name,
         )
+        # OutputGenerator rebuilds the result dict; keep the analyzer's task type
+        if prior.get("analysis_type"):
+            self.result.setdefault("analysis_type", prior["analysis_type"])
         if self.diagnostics:
             self.result["diagnostics"] = self.diagnostics
 
