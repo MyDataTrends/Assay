@@ -1,7 +1,6 @@
-import pandas as pd
-import numpy as np
-from typing import Optional, Dict
 
+import numpy as np
+import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 
 
@@ -44,9 +43,9 @@ def _knn_row_scores(df: pd.DataFrame, k: int = 5) -> np.ndarray:
 def score_imputations(
     df: pd.DataFrame,
     imputed_mask: pd.DataFrame,
-    method_map: Dict[str, str],
-    df_original: Optional[pd.DataFrame] = None,
-) -> Dict:
+    method_map: dict[str, str],
+    df_original: pd.DataFrame | None = None,
+) -> dict:
     """Score confidence of imputed values.
 
     Parameters

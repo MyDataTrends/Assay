@@ -1,6 +1,7 @@
 
-import pandas as pd
 import logging
+
+import pandas as pd
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)

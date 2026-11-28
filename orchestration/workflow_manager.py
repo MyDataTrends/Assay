@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional, Dict, Any
-
 import logging
+from typing import Any
 
 import pandas as pd
 
-from orchestration.data_preprocessor import DataPreprocessor
-from orchestration.semantic_enricher import SemanticEnricher
-from orchestration.analyzer_selector_helper import AnalyzerSelector
-from orchestration.output_generator import OutputGenerator
 from orchestration.agent_trigger import AgentTrigger
+from orchestration.analyzer_selector_helper import AnalyzerSelector
+from orchestration.data_preprocessor import DataPreprocessor
 from orchestration.metadata_cache import MetadataCache
+from orchestration.output_generator import OutputGenerator
+from orchestration.semantic_enricher import SemanticEnricher
 
 
 class WorkflowManager:
@@ -22,11 +20,11 @@ class WorkflowManager:
         self,
         user_id: str,
         file_name: str,
-        datalake_dfs: Optional[dict] = None,
-        target_column: Optional[str] = None,
-        category: Optional[str] = None,
-        user_labels: Optional[dict[str, str]] = None,
-        run_id: Optional[str] = None,
+        datalake_dfs: dict | None = None,
+        target_column: str | None = None,
+        category: str | None = None,
+        user_labels: dict[str, str] | None = None,
+        run_id: str | None = None,
     ) -> None:
         self.user_id = user_id
         self.file_name = file_name
@@ -36,23 +34,23 @@ class WorkflowManager:
         self.user_labels = user_labels
         self.run_id = run_id
 
-        self.data: Optional[pd.DataFrame] = None
-        self.result: Optional[dict] = None
+        self.data: pd.DataFrame | None = None
+        self.result: dict | None = None
         self.best_model = None
         self.best_predictions = None
         self.best_df = None
         self.best_score = 0.0
-        self.roles_dict: Dict[str, str] = {}
+        self.roles_dict: dict[str, str] = {}
         self.needs_role_review = False
-        self.metrics_history: Dict[str, Any] = {}
-        self.model_info: Dict[str, Any] = {}
+        self.metrics_history: dict[str, Any] = {}
+        self.model_info: dict[str, Any] = {}
         self.cache = MetadataCache()
-        self.diagnostics: Dict[str, Any] = {}
+        self.diagnostics: dict[str, Any] = {}
 
     # ----- Step 1 -----
     def preprocess_and_cache(
-        self, diagnostics_config: Optional[Dict[str, Any]] = None
-    ) -> Optional[dict]:
+        self, diagnostics_config: dict[str, Any] | None = None
+    ) -> dict | None:
         """Load, validate and optionally run diagnostics on the dataset.
         
         Diagnostics are now enabled by default for better data quality visibility:
@@ -161,16 +159,15 @@ class WorkflowManager:
             )
 
     # ----- Step 3 -----
-    def select_and_run_analysis(self, intent: Optional[dict] = None) -> Optional[dict]:
+    def select_and_run_analysis(self, intent: dict | None = None) -> dict | None:
         if self.data is None or self.target_column is None:
             self.result = {"error": "No data"}
             return self.result
         modeling_required = True
-        reasoning = ""
         if intent and intent.get("modeling_decision"):
             md = intent["modeling_decision"]
             modeling_required = md.get("modeling_required", True)
-            reasoning = md.get("reasoning", "")
+            md.get("reasoning", "")
 
         if not modeling_required:
             from orchestration.analysis_selector import select_analyzer
@@ -211,6 +208,7 @@ class WorkflowManager:
     def generate_outputs(self) -> None:
         if self.best_model is None or self.best_predictions is None:
             return
+        prior = self.result or {}
         generator = OutputGenerator()
         self.result = generator.generate(
             self.best_model,
@@ -223,6 +221,9 @@ class WorkflowManager:
             self.needs_role_review,
             self.file_name,
         )
+        # OutputGenerator rebuilds the result dict; keep the analyzer's task type
+        if prior.get("analysis_type"):
+            self.result.setdefault("analysis_type", prior["analysis_type"])
         if self.diagnostics:
             self.result["diagnostics"] = self.diagnostics
 

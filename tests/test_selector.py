@@ -3,15 +3,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import pandas as pd  # noqa: E402
+import pandas as pd
 
-from orchestration.analysis_selector import select_analyzer  # noqa: E402
-from modeling.regression_analyzer import RegressionAnalyzer  # noqa: E402
-from modeling.classification_analyzer import ClassificationAnalyzer  # noqa: E402
-from modeling.cluster_analyzer import ClusterAnalyzer  # noqa: E402
-from modeling.anomaly_analyzer import AnomalyAnalyzer  # noqa: E402
-from modeling import REGISTRY  # noqa: E402
-from utils.metrics import suitability_score as dataset_score  # noqa: E402
+from modeling import REGISTRY
+from modeling.anomaly_analyzer import AnomalyAnalyzer
+from modeling.classification_analyzer import ClassificationAnalyzer
+from modeling.cluster_analyzer import ClusterAnalyzer
+from modeling.regression_analyzer import RegressionAnalyzer
+from orchestration.analysis_selector import select_analyzer
+from utils.metrics import suitability_score as dataset_score
 
 
 def numeric_target_df():
@@ -37,6 +37,7 @@ def missing_values_df():
 
 
 import pytest
+
 
 @pytest.mark.parametrize(
     "df,expected",

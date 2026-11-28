@@ -1,10 +1,10 @@
 from pathlib import Path
 
 from tagging.category_manager import (
-    save_user_category,
+    get_fine_grained_tags,
     get_user_category,
     save_fine_grained_tags,
-    get_fine_grained_tags,
+    save_user_category,
 )
 
 

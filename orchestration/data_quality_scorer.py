@@ -6,7 +6,7 @@ visibility into data quality issues that may affect model reliability.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -14,9 +14,9 @@ import pandas as pd
 
 def compute_safety_metrics(
     df: pd.DataFrame,
-    df_original: Optional[pd.DataFrame] = None,
-    imputed_mask: Optional[pd.DataFrame] = None,
-) -> Dict[str, Any]:
+    df_original: pd.DataFrame | None = None,
+    imputed_mask: pd.DataFrame | None = None,
+) -> dict[str, Any]:
     """Compute standard data safety metrics.
     
     Args:
@@ -27,8 +27,8 @@ def compute_safety_metrics(
     Returns:
         Dictionary containing quality metrics and warnings
     """
-    metrics: Dict[str, Any] = {}
-    warnings: List[str] = []
+    metrics: dict[str, Any] = {}
+    warnings: list[str] = []
     
     # === Completeness Metrics ===
     total_cells = df.size
@@ -92,7 +92,7 @@ def compute_safety_metrics(
     return metrics
 
 
-def _check_type_consistency(df: pd.DataFrame) -> Dict[str, Any]:
+def _check_type_consistency(df: pd.DataFrame) -> dict[str, Any]:
     """Check for type consistency issues in each column."""
     issues = {}
     for col in df.columns:
@@ -104,7 +104,7 @@ def _check_type_consistency(df: pd.DataFrame) -> Dict[str, Any]:
     return {"mixed_type_columns": issues, "is_consistent": len(issues) == 0}
 
 
-def _check_value_ranges(df: pd.DataFrame) -> Dict[str, Dict[str, float]]:
+def _check_value_ranges(df: pd.DataFrame) -> dict[str, dict[str, float]]:
     """Get value ranges for numeric columns."""
     ranges = {}
     for col in df.select_dtypes(include=[np.number]).columns:
@@ -117,7 +117,7 @@ def _check_value_ranges(df: pd.DataFrame) -> Dict[str, Dict[str, float]]:
     return ranges
 
 
-def _count_outliers(df: pd.DataFrame, threshold: float = 3.0) -> Dict[str, Any]:
+def _count_outliers(df: pd.DataFrame, threshold: float = 3.0) -> dict[str, Any]:
     """Count outliers using z-score method."""
     total = 0
     by_column = {}
@@ -139,7 +139,7 @@ def _count_outliers(df: pd.DataFrame, threshold: float = 3.0) -> Dict[str, Any]:
     return {"total": total, "by_column": by_column}
 
 
-def _check_drift(df: pd.DataFrame, df_original: pd.DataFrame) -> Dict[str, Any]:
+def _check_drift(df: pd.DataFrame, df_original: pd.DataFrame) -> dict[str, Any]:
     """Check for distribution drift between original and processed data."""
     drift_columns = []
     
@@ -174,8 +174,8 @@ def _check_drift(df: pd.DataFrame, df_original: pd.DataFrame) -> Dict[str, Any]:
 
 def _identify_high_risk_columns(
     df: pd.DataFrame, 
-    missing_pct: Dict[str, float]
-) -> List[str]:
+    missing_pct: dict[str, float]
+) -> list[str]:
     """Identify columns that may cause model reliability issues."""
     high_risk = []
     
@@ -195,7 +195,7 @@ def _identify_high_risk_columns(
     return high_risk
 
 
-def _compute_overall_quality_score(metrics: Dict[str, Any]) -> int:
+def _compute_overall_quality_score(metrics: dict[str, Any]) -> int:
     """Compute an overall quality score from 0-100."""
     score = 100.0
     
@@ -224,7 +224,7 @@ def _compute_overall_quality_score(metrics: Dict[str, Any]) -> int:
     return max(0, min(100, int(score)))
 
 
-def summarize_for_display(metrics: Dict[str, Any]) -> Dict[str, Any]:
+def summarize_for_display(metrics: dict[str, Any]) -> dict[str, Any]:
     """Create a user-friendly summary of quality metrics for dashboard display."""
     score = metrics.get("data_quality_score", 100)
     

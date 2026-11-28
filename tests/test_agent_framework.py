@@ -10,9 +10,13 @@ import pytest
 import yaml
 
 from agents.base import (
-    AgentConfig, AgentResult, BaseAgent, Escalation, Priority, TriggerType,
+    AgentConfig,
+    AgentResult,
+    BaseAgent,
+    Escalation,
+    Priority,
+    TriggerType,
 )
-
 
 # ── BaseAgent Tests ──────────────────────────────────────────────────
 

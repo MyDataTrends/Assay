@@ -19,6 +19,25 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "llm: marks tests that require LLM functionality")
 
 
+@pytest.fixture
+def isolated_learner(tmp_path, monkeypatch):
+    """Route plan-learner reads/writes (and artifact saves) to throwaways.
+
+    Any test that executes CascadePlanner end-to-end must use this (or patch
+    get_learner itself): otherwise learned patterns harvested from synthetic
+    test frames poison local_data/cascade_learning.db and later resurface in
+    live routing.
+    """
+    from unittest.mock import MagicMock
+
+    from orchestration.plan_learner import PlanLearner
+
+    learner = PlanLearner(db_path=tmp_path / "learning.db")
+    monkeypatch.setattr("orchestration.plan_learner.get_learner", lambda: learner)
+    monkeypatch.setattr("orchestration.get_artifact_store", lambda: MagicMock())
+    return learner
+
+
 @pytest.fixture(scope="session", autouse=True)
 def llm_cleanup():
     """

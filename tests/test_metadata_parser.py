@@ -1,10 +1,11 @@
 import sys
 from pathlib import Path
+
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from preprocessing.metadata_parser import infer_column_meta, parse_metadata
 from config import PROFILE_SAMPLE_ROWS
+from preprocessing.metadata_parser import infer_column_meta, parse_metadata
 
 
 def test_infer_column_meta_basic():

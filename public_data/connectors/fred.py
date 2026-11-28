@@ -11,10 +11,7 @@ Provides access to economic indicators like:
 API Documentation: https://fred.stlouisfed.org/docs/api/
 Free tier: Unlimited requests (120/minute rate limit)
 """
-import os
 import logging
-from typing import List, Optional, Set
-from datetime import datetime
 
 import pandas as pd
 import requests
@@ -170,7 +167,7 @@ class FREDConnector(DataConnector):
         },
     }
     
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: str | None = None):
         super().__init__(api_key)
         if not self.api_key:
             logger.warning(
@@ -178,7 +175,7 @@ class FREDConnector(DataConnector):
                 "Get a free key at: https://fred.stlouisfed.org/docs/api/api_key.html"
             )
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return list of commonly used FRED series."""
         series_list = []
         
@@ -198,8 +195,8 @@ class FREDConnector(DataConnector):
     def fetch_data(
         self,
         series_id: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         **params
     ) -> pd.DataFrame:
         """
@@ -268,9 +265,9 @@ class FREDConnector(DataConnector):
     
     def fetch_multiple(
         self,
-        series_ids: List[str],
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        series_ids: list[str],
+        start_date: str | None = None,
+        end_date: str | None = None,
     ) -> pd.DataFrame:
         """
         Fetch multiple series and merge them on date.
@@ -300,7 +297,7 @@ class FREDConnector(DataConnector):
         
         return result.sort_values("date")
     
-    def search_series(self, search_text: str, limit: int = 10) -> List[dict]:
+    def search_series(self, search_text: str, limit: int = 10) -> list[dict]:
         """
         Search for FRED series by keyword.
         

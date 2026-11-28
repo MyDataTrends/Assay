@@ -2,15 +2,14 @@
 Exploratory Data Analysis Tab with Plotly visualizations and AI-generated insights.
 """
 
-import streamlit as st
+
 import pandas as pd
-import numpy as np
-from typing import Any
+import streamlit as st
 
 try:
     import plotly.express as px
-    import plotly.graph_objects as go
-    from plotly.subplots import make_subplots
+    import plotly.graph_objects as go  # noqa: F401 - probe: presence of the import is the check
+    from plotly.subplots import make_subplots  # noqa: F401 - probe: presence of the import is the check
     PLOTLY_AVAILABLE = True
 except ImportError:
     PLOTLY_AVAILABLE = False
@@ -203,7 +202,11 @@ def render_exploratory_tab(df: pd.DataFrame, context: str = ""):
                 else:
                     # Use LLM-based suggestions
                     try:
-                        from llm_manager.llm_interface import suggest_visualizations, is_llm_available, get_active_model_name
+                        from llm_manager.llm_interface import (
+                            get_active_model_name,
+                            is_llm_available,
+                            suggest_visualizations,
+                        )
                         
                         if not is_llm_available():
                             st.session_state["chart_suggestions"] = {"error": "no_llm"}
@@ -425,7 +428,7 @@ def render_exploratory_tab(df: pd.DataFrame, context: str = ""):
         with col2:
             y_col = st.selectbox("Y-axis", numeric_cols, index=min(1, len(numeric_cols)-1), key="scatter_y")
         with col3:
-            color_col = st.selectbox("Color by", ["None"] + categorical_cols + numeric_cols, key="scatter_color")
+            color_col = st.selectbox("Color by", ["None", *categorical_cols, *numeric_cols], key="scatter_color")
         
         color_param = None if color_col == "None" else color_col
         

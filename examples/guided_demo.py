@@ -70,7 +70,7 @@ def run_demo():
     
     print(f"✅ Loaded {len(df)} transactions with {len(df.columns)} columns")
     print(f"   Columns: {', '.join(df.columns[:6])}...")
-    print(f"\nPreview:")
+    print("\nPreview:")
     print(df.head(3).to_string(index=False))
     
     # Step 2: Semantic column detection
@@ -103,7 +103,7 @@ def run_demo():
             # Demonstrate join key synthesis
             if meta:
                 table_meta = [("zip_code", "zip_code"), ("median_income", "income")]
-                u_df, t_df, join_keys, method = synthesise_join_keys(df, census_df, meta, table_meta)
+                _u_df, _t_df, join_keys, method = synthesise_join_keys(df, census_df, meta, table_meta)
                 
                 if join_keys:
                     print(f"\n✅ Automatic join key detected: {join_keys}")
@@ -139,7 +139,7 @@ def run_demo():
     print_step(5, "Report Generation")
     
     try:
-        from reports.report_generator import generate_html_report, export_report_to_file
+        from reports.report_generator import export_report_to_file
         
         # Create a mock result for demo
         mock_result = {
@@ -160,7 +160,7 @@ def run_demo():
         
         export_report_to_file(df, mock_result, str(output_path), title="Assay Demo Report")
         print(f"✅ Report generated: {output_path}")
-        print(f"   Open this file in a browser to see the styled report")
+        print("   Open this file in a browser to see the styled report")
     except Exception as e:
         print(f"⚠️ Report generation unavailable: {e}")
     

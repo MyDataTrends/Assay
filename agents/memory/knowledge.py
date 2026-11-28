@@ -8,7 +8,6 @@ Agents read and write markdown files; humans review diffs weekly.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from utils.logging import get_logger
 
@@ -29,7 +28,7 @@ class KnowledgeBase:
         └── operations/    (runbooks, escalation policy, SLAs)
     """
 
-    def __init__(self, base_dir: Optional[Path] = None):
+    def __init__(self, base_dir: Path | None = None):
         self.base_dir = base_dir or KB_DIR
         self._ensure_structure()
 
@@ -38,7 +37,7 @@ class KnowledgeBase:
         for subdir in ["product", "customers", "market", "operations"]:
             (self.base_dir / subdir).mkdir(parents=True, exist_ok=True)
 
-    def read_doc(self, relative_path: str) -> Optional[str]:
+    def read_doc(self, relative_path: str) -> str | None:
         """
         Read a knowledge base document.
 
@@ -83,7 +82,7 @@ class KnowledgeBase:
         existing = self.read_doc(relative_path) or ""
         return self.write_doc(relative_path, existing + "\n" + section)
 
-    def list_docs(self, subdirectory: str = "") -> List[str]:
+    def list_docs(self, subdirectory: str = "") -> list[str]:
         """List all markdown files in a subdirectory (or all of knowledge_base)."""
         search_dir = self.base_dir / subdirectory if subdirectory else self.base_dir
         if not search_dir.exists():
@@ -93,7 +92,7 @@ class KnowledgeBase:
             for p in search_dir.rglob("*.md")
         ]
 
-    def search_docs(self, query: str) -> List[Dict[str, str]]:
+    def search_docs(self, query: str) -> list[dict[str, str]]:
         """
         Simple keyword search across all knowledge base documents.
 

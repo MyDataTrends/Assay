@@ -3,8 +3,9 @@ MCP Decision Tools - Analysis routing and intent classification.
 """
 
 import logging
-from typing import Any, Dict, List
-from . import BaseTool, ToolCategory, ToolParameter, register_category, success_response, error_response
+from typing import Any
+
+from . import BaseTool, ToolCategory, ToolParameter, error_response, register_category, success_response
 
 logger = logging.getLogger(__name__)
 decision_category = ToolCategory()
@@ -17,13 +18,13 @@ class DecideAnalysisTypeTool(BaseTool):
     description = "Determine appropriate analysis type (visualization, modeling, exploration) for a query."
     category = "decision"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("query", "string", "Natural language query", required=True, examples=["show me a chart of sales", "predict next month revenue"]),
             ToolParameter("dataset_id", "string", "Dataset ID for context", examples=["sales_2024"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         query = arguments["query"].lower()
         
         if any(w in query for w in ["chart", "plot", "show", "visualize"]):
@@ -52,10 +53,10 @@ class ClassifyIntentTool(BaseTool):
     category = "decision"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("query", "string", "Query to parse", required=True, examples=["compare revenue by region", "find outliers in temperature"])]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from orchestration.cascade_planner import classify_intent
             intent, confidence = classify_intent(arguments["query"])
@@ -75,13 +76,13 @@ class RouteAnalysisTool(BaseTool):
     description = "Route to appropriate analyzer based on data characteristics."
     category = "decision"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp"]),
             ToolParameter("hints", "object", "Routing hints"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -106,13 +107,13 @@ class AssessModelabilityTool(BaseTool):
     description = "Check if data is suitable for ML modeling."
     category = "decision"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["sales_2024"]),
             ToolParameter("target_column", "string", "Target column", examples=["revenue", "churn"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -137,13 +138,13 @@ class SuggestTargetVariableTool(BaseTool):
     description = "Recommend target variable for prediction."
     category = "decision"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["sales_2024"]),
             ToolParameter("context", "string", "What to predict", examples=["next quarter revenue"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])

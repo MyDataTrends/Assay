@@ -3,16 +3,16 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 from config import ROLE_REVIEW_API
-from utils.net import request_with_retry
 from feedback.role_corrections import store_role_corrections_by_hash
+from utils.net import request_with_retry
 
 logger = logging.getLogger(__name__)
 
 
-def request_role_review(output: Dict[str, Any]) -> None:
+def request_role_review(output: dict[str, Any]) -> None:
     """Prompt for corrected roles and persist them."""
     if ROLE_REVIEW_API:
         try:

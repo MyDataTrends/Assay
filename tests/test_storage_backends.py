@@ -1,9 +1,10 @@
 from pathlib import Path
 
+import pytest
+
+from storage.get_backend import get_backend
 from storage.local_backend import LocalStorage
 from storage.s3_backend import S3Storage
-from storage.get_backend import get_backend
-import pytest
 
 
 def test_local_storage_roundtrip(local_storage: LocalStorage, tmp_path: Path):

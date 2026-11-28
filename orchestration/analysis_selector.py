@@ -1,17 +1,14 @@
 """Analyzer selection logic for choosing appropriate ML models."""
 
+from typing import Any
+
 import pandas as pd
-from typing import Optional, Any
-from modeling.regression_analyzer import RegressionAnalyzer
-from modeling.classification_analyzer import ClassificationAnalyzer
-from modeling.cluster_analyzer import ClusterAnalyzer
-from modeling.anomaly_analyzer import AnomalyAnalyzer
-from modeling.descriptive_analyzer import DescriptiveAnalyzer
+
 from modeling import REGISTRY
 from utils.metrics import suitability_score as dataset_score
 
 
-def select_analyzer(df: pd.DataFrame, preferred: Optional[str] = None) -> Any:
+def select_analyzer(df: pd.DataFrame, preferred: str | None = None) -> Any:
     """
     Select the best analyzer for the given dataset.
     

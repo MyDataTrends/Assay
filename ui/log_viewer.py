@@ -14,13 +14,14 @@ Usage:
     # In an admin page
     render_log_viewer()
 """
-import streamlit as st
-import re
 import logging
+import re
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, List, Dict, Any
-from dataclasses import dataclass
+from typing import Any
+
+import streamlit as st
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ class LogEntry:
     line_number: int
     raw: str
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "timestamp": self.timestamp,
             "level": self.level,
@@ -66,7 +67,7 @@ LEVEL_ICONS = {
 }
 
 
-def get_log_files() -> List[Path]:
+def get_log_files() -> list[Path]:
     """Find all log files in the project."""
     log_files = []
     
@@ -93,9 +94,9 @@ def get_log_files() -> List[Path]:
 def read_log_file(
     file_path: Path,
     tail_lines: int = 500,
-    level_filter: Optional[str] = None,
-    search_query: Optional[str] = None,
-) -> List[LogEntry]:
+    level_filter: str | None = None,
+    search_query: str | None = None,
+) -> list[LogEntry]:
     """
     Read and parse a log file.
     
@@ -112,7 +113,7 @@ def read_log_file(
         return []
     
     try:
-        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+        with open(file_path, encoding="utf-8", errors="replace") as f:
             lines = f.readlines()
     except Exception as e:
         logger.error(f"Failed to read log file {file_path}: {e}")
@@ -341,7 +342,7 @@ def render_log_viewer_compact():
         st.caption("✅ No recent errors")
 
 
-def get_recent_errors(limit: int = 10) -> List[LogEntry]:
+def get_recent_errors(limit: int = 10) -> list[LogEntry]:
     """Get the most recent error entries across all log files."""
     all_errors = []
     

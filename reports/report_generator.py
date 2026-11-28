@@ -6,18 +6,15 @@ and share. Embeds Plotly.js for interactive visualizations.
 """
 
 import html as _html
-import io
-import json
 import uuid
 from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import pandas as pd
 import plotly.io as pio
 
 
-def _plotlyjs_tag(figures: Optional[List[Any]]) -> str:
+def _plotlyjs_tag(figures: list[Any] | None) -> str:
     """Return a script tag for Plotly.js — inlined so the report is fully
     self-contained (works offline, as an email attachment, etc.). Falls
     back to the CDN only if the local bundle can't be loaded."""
@@ -209,14 +206,14 @@ def generate_data_summary_html(df: pd.DataFrame) -> str:
     return html
 
 
-def generate_figures_html(figures: List[Any]) -> str:
+def generate_figures_html(figures: list[Any]) -> str:
     """Embed Plotly figures using plotly-latest.min.js."""
     if not figures:
         return ""
     
     html = '<div class="section"><h2>📈 Visualizations</h2>'
     
-    for i, fig in enumerate(figures):
+    for _i, fig in enumerate(figures):
         if fig is None:
             continue
             
@@ -235,12 +232,12 @@ def generate_figures_html(figures: List[Any]) -> str:
     return html
 
 
-def _analysis_score(result: Dict[str, Any]) -> Optional[float]:
+def _analysis_score(result: dict[str, Any]) -> float | None:
     metrics = result.get("metrics") or {}
     return metrics.get("score") or metrics.get("accuracy") or metrics.get("r2")
 
 
-def _build_key_findings(df: pd.DataFrame, result: Dict[str, Any]) -> List[str]:
+def _build_key_findings(df: pd.DataFrame, result: dict[str, Any]) -> list[str]:
     """Plain-language findings derived from the data and analysis result."""
     findings = [
         f"Dataset size: {len(df):,} records across {len(df.columns)} variables."
@@ -279,7 +276,7 @@ def _build_key_findings(df: pd.DataFrame, result: Dict[str, Any]) -> List[str]:
     return findings
 
 
-def _build_recommendations(df: pd.DataFrame, result: Dict[str, Any]) -> List[str]:
+def _build_recommendations(df: pd.DataFrame, result: dict[str, Any]) -> list[str]:
     recs = []
     if result.get("needs_role_review"):
         recs.append("Review how column roles were interpreted before trusting the model.")
@@ -296,7 +293,7 @@ def _build_recommendations(df: pd.DataFrame, result: Dict[str, Any]) -> List[str
     return recs
 
 
-def generate_results_html(df: pd.DataFrame, result: Optional[Dict[str, Any]]) -> str:
+def generate_results_html(df: pd.DataFrame, result: dict[str, Any] | None) -> str:
     """Executive summary, key findings, metrics, and recommendations."""
     if not result:
         return ""
@@ -350,7 +347,7 @@ def generate_results_html(df: pd.DataFrame, result: Optional[Dict[str, Any]]) ->
     return html
 
 
-def generate_chat_history_html(chat_history: List[Dict]) -> str:
+def generate_chat_history_html(chat_history: list[dict]) -> str:
     """Generate formatted chat history."""
     if not chat_history:
         return ""
@@ -378,9 +375,9 @@ def generate_chat_history_html(chat_history: List[Dict]) -> str:
 
 def generate_html_report(
     df: pd.DataFrame,
-    result: Dict[str, Any] = None,
-    figures: Optional[List[Any]] = None,
-    chat_history: Optional[List[Dict]] = None,
+    result: dict[str, Any] | None = None,
+    figures: list[Any] | None = None,
+    chat_history: list[dict] | None = None,
     title: str = "Data Analysis Report",
     include_data_preview: bool = True,
 ) -> str:
@@ -441,9 +438,9 @@ def generate_html_report(
 
 def generate_report_bytes(
     df: pd.DataFrame,
-    result: Dict[str, Any] = None,
-    figures: Optional[List[Any]] = None,
-    chat_history: Optional[List[Dict]] = None,
+    result: dict[str, Any] | None = None,
+    figures: list[Any] | None = None,
+    chat_history: list[dict] | None = None,
     title: str = "Data Analysis Report",
 ) -> bytes:
     """
@@ -455,14 +452,14 @@ def generate_report_bytes(
 
 def generate_auto_report_bytes(
     df: pd.DataFrame,
-    result: Dict[str, Any] = None,
+    result: dict[str, Any] | None = None,
     title: str = "Data Analysis Report",
     max_charts: int = 3,
-    chat_history: Optional[List[Dict]] = None,
+    chat_history: list[dict] | None = None,
 ) -> bytes:
     """One-call report: auto-selects the best charts via smart_charts and
     returns a fully self-contained HTML report as bytes."""
-    figures: List[Any] = []
+    figures: list[Any] = []
     try:
         from visualization.smart_charts import recommend_charts, render_recommendation
 

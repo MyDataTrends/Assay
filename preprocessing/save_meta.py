@@ -4,12 +4,12 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Dict, List, Optional
 
 import pandas as pd
 
-from .column_meta import ColumnMeta
 from utils.security import secure_join
+
+from .column_meta import ColumnMeta
 
 
 def _hash_df(df: pd.DataFrame) -> str:
@@ -19,7 +19,7 @@ def _hash_df(df: pd.DataFrame) -> str:
 
 def save_column_roles(
     df: pd.DataFrame,
-    meta: List[ColumnMeta],
+    meta: list[ColumnMeta],
     dest_dir: str = "metadata",
     identifier: str | None = None,
 ) -> str:
@@ -48,7 +48,7 @@ def load_column_roles(
     df: pd.DataFrame,
     dest_dir: str = "metadata",
     identifier: str | None = None,
-) -> Optional[Dict[str, str]]:
+) -> dict[str, str] | None:
     """Return stored column roles for ``df``.
 
     If ``identifier`` is ``None`` the most recently modified matching file is
@@ -59,7 +59,7 @@ def load_column_roles(
     if identifier:
         path = secure_join(base, f"{identifier}_{h}_roles.json")
         if path.exists():
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 return json.load(f)
         return None
 
@@ -68,18 +68,18 @@ def load_column_roles(
     matches = list(base.glob(pattern))
     if matches:
         latest = max(matches, key=lambda p: p.stat().st_mtime)
-        with open(latest, "r", encoding="utf-8") as f:
+        with open(latest, encoding="utf-8") as f:
             return json.load(f)
     legacy = secure_join(base, f"{h}_roles.json")
     if legacy.exists():
-        with open(legacy, "r", encoding="utf-8") as f:
+        with open(legacy, encoding="utf-8") as f:
             return json.load(f)
     return None
 
 
 def save_column_descriptions(
     df: pd.DataFrame,
-    descriptions: Dict[str, str],
+    descriptions: dict[str, str],
     dest_dir: str = "metadata",
     identifier: str | None = None,
 ) -> str:
@@ -100,14 +100,14 @@ def load_column_descriptions(
     df: pd.DataFrame,
     dest_dir: str = "metadata",
     identifier: str | None = None,
-) -> Optional[Dict[str, str]]:
+) -> dict[str, str] | None:
     """Return stored column descriptions for ``df`` if available."""
     h = _hash_df(df)
     base = Path(dest_dir)
     if identifier:
         path = secure_join(base, f"{identifier}_{h}_descriptions.json")
         if path.exists():
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 return json.load(f)
         return None
 
@@ -115,10 +115,10 @@ def load_column_descriptions(
     matches = list(base.glob(pattern))
     if matches:
         latest = max(matches, key=lambda p: p.stat().st_mtime)
-        with open(latest, "r", encoding="utf-8") as f:
+        with open(latest, encoding="utf-8") as f:
             return json.load(f)
     legacy = secure_join(base, f"{h}_descriptions.json")
     if legacy.exists():
-        with open(legacy, "r", encoding="utf-8") as f:
+        with open(legacy, encoding="utf-8") as f:
             return json.load(f)
     return None

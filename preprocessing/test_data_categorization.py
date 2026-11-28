@@ -1,10 +1,11 @@
-import pytest
-import pandas as pd
 from pathlib import Path
+
+import pandas as pd
+import pytest
 
 pytest.importorskip("sklearn")
 
-from preprocessing.data_categorization import generate_tags, store_tags, get_tags
+from preprocessing.data_categorization import generate_tags, get_tags, store_tags
 
 
 def test_generate_tags():

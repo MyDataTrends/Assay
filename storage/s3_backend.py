@@ -3,12 +3,12 @@ from __future__ import annotations
 import os
 import tempfile
 from pathlib import Path
-from typing import List
 
 # Lazy load boto3
 boto3 = None
-from .base import StorageBackend
 from config import BUCKET_NAME
+
+from .base import StorageBackend
 
 
 class S3Storage(StorageBackend):
@@ -28,8 +28,8 @@ class S3Storage(StorageBackend):
     def put_file(self, src: Path, dest: str) -> None:
         self.s3.upload_file(str(src), self.bucket, dest)
 
-    def list_files(self, prefix: str = "") -> List[str]:
-        keys: List[str] = []
+    def list_files(self, prefix: str = "") -> list[str]:
+        keys: list[str] = []
         paginator = self.s3.get_paginator("list_objects_v2")
         for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
             keys.extend(obj["Key"] for obj in page.get("Contents", []))

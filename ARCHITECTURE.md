@@ -52,7 +52,16 @@ Confound-to-finding connections are built automatically via semantic retrieval. 
 
 ## Known Wiring Gaps (from code audit)
 
-These are bugs where the codebase contradicts its own claims. They are the P0 work items.
+> **Status 2026-08-22: all nine gaps below are FIXED** (work plan P0 tier; see
+> `git log --grep="fix(P0"`). The list is kept as the historical record of what
+> was broken. Two audit corrections worth knowing: Gap 6's dead import had
+> already been removed by the time P0 ran (the remaining fix was restructuring
+> `run_workflow`'s fallback chain), and the modeled pipeline had a second,
+> undocumented blocker — `TextModel` was a function-local class and therefore
+> unpicklable, so `OutputGenerator.save_model()` could never complete. Both are
+> resolved.
+
+These were bugs where the codebase contradicted its own claims. They were the P0 work items.
 
 ### Gap 1 — "Start Analysis" bypasses the entire real pipeline
 **File:** `ui/dashboard.py`, line 27

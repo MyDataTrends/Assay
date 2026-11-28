@@ -4,6 +4,7 @@ Allows running via `python -m mcp_server` or `python -m mcp_server run`.
 """
 
 import sys
+
 from mcp_server.server import main
 
 if __name__ == "__main__":

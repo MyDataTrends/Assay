@@ -13,7 +13,7 @@ import time
 from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -44,11 +44,11 @@ class SupportAgent(BaseAgent):
     name = "support"
     trigger_type = TriggerType.EVENT
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("support")
         FAQ_PATH.parent.mkdir(parents=True, exist_ok=True)
-        self._faq: List[Dict[str, str]] = self._load_faq()
+        self._faq: list[dict[str, str]] = self._load_faq()
 
     # ── Public entry point ────────────────────────────────────────────
 
@@ -66,7 +66,7 @@ class SupportAgent(BaseAgent):
 
         question: str = kwargs.get("question", "")
         title: str = kwargs.get("title", "")
-        issue_num: Optional[int] = kwargs.get("issue_number")
+        issue_num: int | None = kwargs.get("issue_number")
 
         if not question and not title:
             result.success = True
@@ -151,7 +151,7 @@ class SupportAgent(BaseAgent):
 
     # ── FAQ management ────────────────────────────────────────────────
 
-    def add_faq_entry(self, question: str, answer: str, tags: Optional[List[str]] = None) -> bool:
+    def add_faq_entry(self, question: str, answer: str, tags: list[str] | None = None) -> bool:
         """
         Add a new entry to the FAQ knowledge base.
 
@@ -165,7 +165,7 @@ class SupportAgent(BaseAgent):
         Returns:
             True if saved successfully.
         """
-        entry: Dict[str, Any] = {
+        entry: dict[str, Any] = {
             "question": question.strip(),
             "answer": answer.strip(),
             "tags": tags or [],
@@ -174,13 +174,13 @@ class SupportAgent(BaseAgent):
         self._faq.append(entry)
         return self._save_faq()
 
-    def get_faq(self) -> List[Dict[str, Any]]:
+    def get_faq(self) -> list[dict[str, Any]]:
         """Return the full in-memory FAQ list."""
         return list(self._faq)
 
     # ── Search helpers ────────────────────────────────────────────────
 
-    def _search_faq(self, query: str) -> Tuple[Optional[Dict], float]:
+    def _search_faq(self, query: str) -> tuple[dict | None, float]:
         """
         Fuzzy-search the FAQ for the best matching entry.
 
@@ -190,7 +190,7 @@ class SupportAgent(BaseAgent):
             return None, 0.0
 
         query_lower = query.lower()
-        best_entry: Optional[Dict] = None
+        best_entry: dict | None = None
         best_score = 0.0
 
         for entry in self._faq:
@@ -209,13 +209,13 @@ class SupportAgent(BaseAgent):
     def _keyword_overlap(self, a: str, b: str) -> float:
         """Return fraction of non-trivial words from `a` that appear in `b`."""
         stopwords = {"the", "a", "an", "is", "it", "to", "i", "how", "do", "can", "my", "and", "or", "not"}
-        words_a = set(w for w in a.split() if w not in stopwords and len(w) > 2)
-        words_b = set(w for w in b.split() if w not in stopwords and len(w) > 2)
+        words_a = {w for w in a.split() if w not in stopwords and len(w) > 2}
+        words_b = {w for w in b.split() if w not in stopwords and len(w) > 2}
         if not words_a:
             return 0.0
         return len(words_a & words_b) / len(words_a)
 
-    def _search_vector_store(self, query: str) -> Tuple[str, float]:
+    def _search_vector_store(self, query: str) -> tuple[str, float]:
         """
         Search the vector store for semantically similar past interactions.
 
@@ -223,8 +223,8 @@ class SupportAgent(BaseAgent):
         Falls back gracefully if the vector store is unavailable.
         """
         try:
+
             from learning.vector_store import VectorStore
-            import numpy as np
 
             vs = VectorStore()
             # Create a simple TF-IDF-style embedding via hashing trick
@@ -248,8 +248,9 @@ class SupportAgent(BaseAgent):
         when no embedding model is loaded, giving the vector store something to
         work with for cosine similarity.
         """
-        import numpy as np
         import hashlib
+
+        import numpy as np
 
         vec = [0.0] * 256
         for word in text.lower().split():
@@ -283,7 +284,7 @@ class SupportAgent(BaseAgent):
 
     # ── FAQ persistence ───────────────────────────────────────────────
 
-    def _load_faq(self) -> List[Dict[str, Any]]:
+    def _load_faq(self) -> list[dict[str, Any]]:
         """Load FAQ from JSON file, returning empty list if missing."""
         if not FAQ_PATH.exists():
             return self._seed_default_faq()
@@ -310,9 +311,9 @@ class SupportAgent(BaseAgent):
             logger.error("Failed to save FAQ: %s", exc)
             return False
 
-    def _seed_default_faq(self) -> List[Dict[str, Any]]:
+    def _seed_default_faq(self) -> list[dict[str, Any]]:
         """Create and persist a starter FAQ with common Assay questions."""
-        entries: List[Dict[str, Any]] = [
+        entries: list[dict[str, Any]] = [
             {
                 "question": "How do I install Assay?",
                 "answer": (

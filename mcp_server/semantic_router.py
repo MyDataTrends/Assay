@@ -8,11 +8,11 @@ Architecture designed for future expansion:
 - Current: Match against curated registry of 10 APIs
 - Future: Low-confidence queries trigger dynamic API discovery/generation
 """
-import os
 import logging
-import numpy as np
-from typing import Dict, List, Any, Optional, Tuple
 from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -43,8 +43,8 @@ class SemanticAPIRouter:
     def __init__(self, use_llm_fallback: bool = True):
         self.use_llm_fallback = use_llm_fallback
         self._embedding_model = None
-        self._api_embeddings: Dict[str, np.ndarray] = {}
-        self._api_descriptions: Dict[str, str] = {}
+        self._api_embeddings: dict[str, np.ndarray] = {}
+        self._api_descriptions: dict[str, str] = {}
         self._initialized = False
     
     def _ensure_initialized(self):
@@ -112,8 +112,8 @@ class SemanticAPIRouter:
         self, 
         query: str, 
         top_k: int = 5,
-        llm_fallback: bool = None
-    ) -> List[APIMatch]:
+        llm_fallback: bool | None = None
+    ) -> list[APIMatch]:
         """
         Search for APIs matching a natural language query.
         
@@ -189,9 +189,9 @@ class SemanticAPIRouter:
             return 0.0
         return float(np.dot(a, b) / (norm_a * norm_b))
     
-    def _keyword_search(self, query: str, top_k: int) -> List[APIMatch]:
+    def _keyword_search(self, query: str, top_k: int) -> list[APIMatch]:
         """Fallback keyword-based search when embeddings unavailable."""
-        from mcp_server.api_registry import search_apis_by_query, get_api
+        from mcp_server.api_registry import get_api, search_apis_by_query
         
         matches = search_apis_by_query(query)
         
@@ -212,7 +212,7 @@ class SemanticAPIRouter:
         
         return results
     
-    def _llm_interpret(self, query: str, candidates: List[APIMatch]) -> Optional[APIMatch]:
+    def _llm_interpret(self, query: str, candidates: list[APIMatch]) -> APIMatch | None:
         """
         Use LLM to interpret a query when embedding confidence is low.
         
@@ -268,7 +268,7 @@ If none of these APIs can provide the data, respond with "NONE".
         
         return None
     
-    def get_confidence_report(self, query: str) -> Dict[str, Any]:
+    def get_confidence_report(self, query: str) -> dict[str, Any]:
         """
         Get detailed matching report for debugging/transparency.
         
@@ -301,7 +301,7 @@ If none of these APIs can provide the data, respond with "NONE".
 # Module-level convenience functions
 # =============================================================================
 
-_router: Optional[SemanticAPIRouter] = None
+_router: SemanticAPIRouter | None = None
 
 
 def get_router() -> SemanticAPIRouter:
@@ -312,12 +312,12 @@ def get_router() -> SemanticAPIRouter:
     return _router
 
 
-def semantic_search_apis(query: str, top_k: int = 5) -> List[APIMatch]:
+def semantic_search_apis(query: str, top_k: int = 5) -> list[APIMatch]:
     """Convenience function for semantic API search."""
     return get_router().search(query, top_k)
 
 
-def get_best_api_for_query(query: str) -> Optional[APIMatch]:
+def get_best_api_for_query(query: str) -> APIMatch | None:
     """Get the single best API match for a query."""
     results = get_router().search(query, top_k=1)
     return results[0] if results else None

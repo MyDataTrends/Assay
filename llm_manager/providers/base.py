@@ -5,11 +5,11 @@ Providers handle the actual inference calls to different LLM types:
 - Local models (llama-cpp, transformers)
 - Cloud APIs (OpenAI, Anthropic, etc.)
 """
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Optional, Dict, Any, List
 from enum import Enum
-import logging
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -31,14 +31,14 @@ class ModelInfo:
     provider_type: ProviderType          # Type of provider
     path_or_endpoint: str                # File path or API endpoint
     description: str = ""                # Human-readable description
-    size_gb: Optional[float] = None      # Model size in GB
+    size_gb: float | None = None      # Model size in GB
     context_length: int = 4096           # Max context window
-    capabilities: List[str] = field(default_factory=list)  # e.g., ["chat", "completion"]
+    capabilities: list[str] = field(default_factory=list)  # e.g., ["chat", "completion"]
     requires_api_key: bool = False       # Whether API key is needed
     api_key_env_var: str = ""            # Environment variable for API key
-    api_model_id: Optional[str] = None   # Specific API model ID (e.g. for versioning)
+    api_model_id: str | None = None   # Specific API model ID (e.g. for versioning)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "name": self.name,
@@ -65,14 +65,14 @@ class LLMProvider(ABC):
     
     provider_type: ProviderType = ProviderType.LOCAL
     
-    def __init__(self, model_info: ModelInfo, api_key: Optional[str] = None):
+    def __init__(self, model_info: ModelInfo, api_key: str | None = None):
         self.model_info = model_info
         self._api_key = api_key
         self._model = None
         self._loaded = False
     
     @property
-    def api_key(self) -> Optional[str]:
+    def api_key(self) -> str | None:
         """Get API key from init or environment."""
         if self._api_key:
             return self._api_key
@@ -92,12 +92,10 @@ class LLMProvider(ABC):
         
         Returns True if successful.
         """
-        pass
     
     @abstractmethod
     def unload(self) -> None:
         """Unload the model to free memory."""
-        pass
     
     @abstractmethod
     def complete(
@@ -118,11 +116,10 @@ class LLMProvider(ABC):
         Returns:
             Generated text
         """
-        pass
     
     def chat(
         self,
-        messages: List[Dict[str, str]],
+        messages: list[dict[str, str]],
         max_tokens: int = 512,
         temperature: float = 0.7,
         **kwargs

@@ -6,7 +6,6 @@ needing external API calls.
 """
 import logging
 from pathlib import Path
-from typing import List, Optional
 
 import pandas as pd
 
@@ -79,12 +78,12 @@ class LocalDatasetsConnector(DataConnector):
         },
     }
     
-    def __init__(self, datasets_dir: Optional[Path] = None):
+    def __init__(self, datasets_dir: Path | None = None):
         super().__init__()
         if datasets_dir:
             self._datasets_dir = Path(datasets_dir)
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return list of available local datasets."""
         series_list = []
         
@@ -120,8 +119,8 @@ class LocalDatasetsConnector(DataConnector):
     def fetch_data(
         self,
         series_id: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         **params
     ) -> pd.DataFrame:
         """
@@ -156,7 +155,7 @@ class LocalDatasetsConnector(DataConnector):
             logger.error(f"Failed to load local dataset {series_id}: {e}")
             return pd.DataFrame()
     
-    def list_files(self) -> List[str]:
+    def list_files(self) -> list[str]:
         """List all available dataset files."""
         files = []
         for ext in ["*.csv", "*.json", "*.xlsx", "*.xls"]:

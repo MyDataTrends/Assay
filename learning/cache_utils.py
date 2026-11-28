@@ -4,12 +4,13 @@ Cache utilities for memory management.
 Provides TTL-based caching for expensive operations like embeddings,
 with configurable limits to prevent unbounded memory growth.
 """
-import time
-import logging
-from functools import wraps
-from typing import Any, Dict, Optional, Callable, Hashable
-from collections import OrderedDict
 import hashlib
+import logging
+import time
+from collections import OrderedDict
+from collections.abc import Callable, Hashable
+from functools import wraps
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +40,7 @@ class TTLCache:
         """
         self.max_size = max_size
         self.ttl_seconds = ttl_seconds
-        self._cache: OrderedDict[Hashable, Dict[str, Any]] = OrderedDict()
+        self._cache: OrderedDict[Hashable, dict[str, Any]] = OrderedDict()
         
         # Stats
         self._hits = 0
@@ -53,7 +54,7 @@ class TTLCache:
         # For complex objects, hash their repr
         return hashlib.md5(repr(key).encode()).hexdigest()
     
-    def get(self, key: Any) -> Optional[Any]:
+    def get(self, key: Any) -> Any | None:
         """Get value if exists and not expired, else None."""
         cache_key = self._make_key(key)
         
@@ -96,7 +97,7 @@ class TTLCache:
         """Clear all entries."""
         self._cache.clear()
     
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """Return cache statistics."""
         total_requests = self._hits + self._misses
         hit_rate = (self._hits / total_requests * 100) if total_requests > 0 else 0
@@ -145,7 +146,7 @@ def ttl_cache(max_size: int = 128, ttl_seconds: int = 3600):
 
 
 # Global embedding cache instance (1000 embeddings, 1 hour TTL)
-_embedding_cache: Optional[TTLCache] = None
+_embedding_cache: TTLCache | None = None
 
 
 def get_embedding_cache() -> TTLCache:

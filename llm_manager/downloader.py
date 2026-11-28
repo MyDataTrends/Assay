@@ -4,12 +4,10 @@ Model Downloader - Download open source LLM models.
 Provides functionality to download GGUF models from HuggingFace
 and other sources with progress tracking.
 """
-import os
 import logging
-from pathlib import Path
-from typing import Optional, Callable
 import urllib.request
-import hashlib
+from collections.abc import Callable
+from pathlib import Path
 
 from llm_manager.providers.base import DOWNLOADABLE_MODELS, ModelInfo, ProviderType
 
@@ -22,7 +20,7 @@ DEFAULT_MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 class DownloadProgress:
     """Track download progress."""
     
-    def __init__(self, callback: Optional[Callable[[float, str], None]] = None):
+    def __init__(self, callback: Callable[[float, str], None] | None = None):
         self.callback = callback
         self.total_size = 0
         self.downloaded = 0
@@ -46,9 +44,9 @@ def get_available_downloads() -> dict:
 
 def download_model(
     model_id: str,
-    destination_dir: Optional[Path] = None,
-    progress_callback: Optional[Callable[[float, str], None]] = None,
-) -> Optional[Path]:
+    destination_dir: Path | None = None,
+    progress_callback: Callable[[float, str], None] | None = None,
+) -> Path | None:
     """
     Download a model from the available downloads list.
     

@@ -13,8 +13,9 @@ import logging
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
-from . import BaseTool, ToolCategory, ToolParameter, register_category, success_response, error_response
+from typing import Any
+
+from . import BaseTool, ToolCategory, ToolParameter, error_response, register_category, success_response
 
 logger = logging.getLogger(__name__)
 feedback_category = ToolCategory()
@@ -49,14 +50,14 @@ class SubmitRatingTool(BaseTool):
     description = "Rate an analysis result for quality feedback."
     category = "feedback"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("tool_name", "string", "Tool that produced result", required=True, examples=["create_chart", "detect_anomalies"]),
             ToolParameter("rating", "number", "Rating 1-5", required=True, examples=[4]),
             ToolParameter("comment", "string", "Optional feedback", examples=["chart was helpful"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         conn.execute(
             "INSERT INTO ratings (run_id, rating, comment, created_at, metadata) VALUES (?, ?, ?, ?, ?)",
@@ -73,10 +74,10 @@ class GetRatingsTool(BaseTool):
     category = "feedback"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("run_id", "string", "Filter by run ID")]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         run_id = arguments.get("run_id")
         
@@ -101,7 +102,7 @@ class LogDecisionTool(BaseTool):
     description = "Log a decision for auditing and learning."
     category = "feedback"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("decision", "string", "Decision made", required=True, examples=["chose bar chart over pie chart"]),
             ToolParameter("reasoning", "string", "Why this decision", required=True, examples=["data has many categories"]),
@@ -111,7 +112,7 @@ class LogDecisionTool(BaseTool):
             ToolParameter("duration_ms", "number", "Execution time"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         conn.execute(
             "INSERT INTO decisions (decision_type, query, result, success, duration_ms, created_at, session_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -128,14 +129,14 @@ class LogFailureTool(BaseTool):
     description = "Log a failed operation for learning and debugging."
     category = "feedback"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("tool_name", "string", "Tool that failed", required=True, examples=["forecast"]),
             ToolParameter("error", "string", "Error message", required=True, examples=["insufficient data points"]),
             ToolParameter("context", "object", "Failure context"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         conn.execute(
             "INSERT INTO failures (operation, error, context, created_at) VALUES (?, ?, ?, ?)",
@@ -153,10 +154,10 @@ class GetFailureAnalyticsTool(BaseTool):
     category = "feedback"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("limit", "number", "Max failures to return", default=50)]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         rows = conn.execute(
             "SELECT operation, error, COUNT(*) as count FROM failures GROUP BY operation, error ORDER BY count DESC LIMIT ?",
@@ -179,14 +180,14 @@ class RecordPatternTool(BaseTool):
     description = "Record a user pattern for LLM tuning."
     category = "feedback"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("pattern_type", "string", "Pattern type", required=True,
                          enum=["query_style", "data_preference", "viz_preference", "workflow_sequence"]),
             ToolParameter("pattern_data", "object", "Pattern details", required=True),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         pattern_json = json.dumps(arguments["pattern_data"])
         
@@ -216,13 +217,13 @@ class GetPatternsTool(BaseTool):
     category = "feedback"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("pattern_type", "string", "Filter by type"),
             ToolParameter("min_frequency", "number", "Minimum frequency", default=2),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         conn = _get_db()
         
         query = "SELECT pattern_type, pattern_data, frequency FROM patterns WHERE frequency >= ?"
@@ -244,10 +245,10 @@ class GetSessionAnalyticsTool(BaseTool):
     description = "Get analytics for session context and LLM tuning."
     category = "feedback"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         
@@ -275,10 +276,10 @@ class GenerateLLMContextTool(BaseTool):
     description = "Generate context for LLM based on learned patterns and session history."
     category = "feedback"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         # Get patterns
         conn = _get_db()
         patterns = conn.execute(

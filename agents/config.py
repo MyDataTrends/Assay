@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Dict, Optional
 
 import yaml
 
@@ -29,14 +28,14 @@ def _load_yaml() -> dict:
         logger.warning("Agent config file not found at %s, using defaults", CONFIG_FILE)
         return {}
     try:
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+        with open(CONFIG_FILE, encoding="utf-8") as f:
             return yaml.safe_load(f) or {}
     except Exception as exc:
         logger.error("Failed to parse agent config: %s", exc)
         return {}
 
 
-def load_agent_configs() -> Dict[str, AgentConfig]:
+def load_agent_configs() -> dict[str, AgentConfig]:
     """
     Load all agent configurations.
 
@@ -48,7 +47,7 @@ def load_agent_configs() -> Dict[str, AgentConfig]:
     raw = _load_yaml()
     global_dry_run = os.getenv("AGENT_DRY_RUN", "").lower() in ("1", "true", "yes")
 
-    configs: Dict[str, AgentConfig] = {}
+    configs: dict[str, AgentConfig] = {}
     agents_section = raw.get("agents", {})
 
     for agent_name, agent_raw in agents_section.items():
@@ -80,7 +79,7 @@ def get_agent_config(agent_name: str) -> AgentConfig:
     return AgentConfig(name=agent_name, dry_run=global_dry_run or True)
 
 
-def get_github_config() -> Dict[str, Optional[str]]:
+def get_github_config() -> dict[str, str | None]:
     """Get GitHub API configuration from environment."""
     return {
         "token": os.getenv("GITHUB_TOKEN"),
@@ -88,6 +87,6 @@ def get_github_config() -> Dict[str, Optional[str]]:
     }
 
 
-def get_anthropic_key() -> Optional[str]:
+def get_anthropic_key() -> str | None:
     """Get Anthropic API key from environment."""
     return os.getenv("ANTHROPIC_API_KEY")

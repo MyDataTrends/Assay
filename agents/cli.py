@@ -14,8 +14,13 @@ import argparse
 import sys
 import time
 
-from agents.base import AgentResult, BaseAgent
-from agents.config import load_agent_configs, get_agent_config
+# Windows consoles default to cp1252, which cannot print the status emoji
+if sys.stdout.encoding and sys.stdout.encoding.lower() not in ("utf-8", "utf8"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+from agents.base import BaseAgent
+from agents.config import get_agent_config, load_agent_configs
 from utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -30,15 +35,15 @@ def _register_agents() -> None:
     if _AGENT_CLASSES:
         return
 
+    from agents.advocate import AdvocateAgent
     from agents.conductor import ConductorAgent
     from agents.engineer import EngineerAgent
-    from agents.sentinel import SentinelAgent
-    from agents.advocate import AdvocateAgent
-    from agents.productizer import ProductizerAgent
     from agents.marketing import MarketingAgent
+    from agents.presentation import PresentationAgent
+    from agents.productizer import ProductizerAgent
+    from agents.sentinel import SentinelAgent
     from agents.support import SupportAgent
     from agents.telemetry import TelemetryAgent
-    from agents.presentation import PresentationAgent
 
     _AGENT_CLASSES.update({
         "conductor": ConductorAgent,

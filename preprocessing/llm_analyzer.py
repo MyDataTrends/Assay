@@ -1,8 +1,8 @@
 """Helpers that rely on the local LLM for dataset analysis."""
 from preprocessing.llm_preprocessor import (
     analyze_dataset_with_llm,
-    score_similarity,
     llm_completion,
+    score_similarity,
 )
 
 

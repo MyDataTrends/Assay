@@ -9,7 +9,7 @@ its own callers.
 No streamlit dependencies allowed in this module.
 """
 import threading
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -41,12 +41,12 @@ def _llm(prompt: str, max_tokens: int = 1024) -> str:
 # ============================================================================
 
 _learning_lock = threading.Lock()
-_vector_store: Optional[Any] = None
-_embedder: Optional[Any] = None
+_vector_store: Any | None = None
+_embedder: Any | None = None
 _learning_unavailable = False
 
 
-def _learning_components() -> Tuple[Optional[Any], Optional[Any]]:
+def _learning_components() -> tuple[Any | None, Any | None]:
     """Return (vector_store, embedder), initialising them once."""
     global _vector_store, _embedder, _learning_unavailable
     if _learning_unavailable:
@@ -55,8 +55,8 @@ def _learning_components() -> Tuple[Optional[Any], Optional[Any]]:
         with _learning_lock:
             if (_vector_store is None or _embedder is None) and not _learning_unavailable:
                 try:
-                    from learning.vector_store import VectorStore
                     from learning.embeddings import EmbeddingModel
+                    from learning.vector_store import VectorStore
                     _vector_store = VectorStore()
                     _embedder = EmbeddingModel()
                 except Exception as e:
@@ -116,7 +116,7 @@ def get_style_rules() -> str:
 # Code generation + sandboxed execution
 # ============================================================================
 
-def generate_analysis_code(df: pd.DataFrame, query: str, context: str = "", datasets: Optional[Dict[str, pd.DataFrame]] = None) -> str:
+def generate_analysis_code(df: pd.DataFrame, query: str, context: str = "", datasets: dict[str, pd.DataFrame] | None = None) -> str:
     """Generate pandas code to answer a natural language query."""
     columns = df.columns.tolist()
     dtypes = {col: str(df[col].dtype) for col in columns}
@@ -163,7 +163,7 @@ Code:"""
     return _llm(prompt, max_tokens=1500)
 
 
-def safe_execute(code: str, df: pd.DataFrame, datasets: Optional[Dict[str, pd.DataFrame]] = None) -> tuple:
+def safe_execute(code: str, df: pd.DataFrame, datasets: dict[str, pd.DataFrame] | None = None) -> tuple:
     """
     Safely execute generated code.
     Returns (success, result, error)
@@ -195,7 +195,7 @@ def safe_execute(code: str, df: pd.DataFrame, datasets: Optional[Dict[str, pd.Da
         return False, None, str(e)
 
 
-def execute_analysis_with_retry(df: pd.DataFrame, query: str, context: str = "", datasets: Optional[Dict[str, pd.DataFrame]] = None, max_retries: int = 3) -> tuple:
+def execute_analysis_with_retry(df: pd.DataFrame, query: str, context: str = "", datasets: dict[str, pd.DataFrame] | None = None, max_retries: int = 3) -> tuple:
     """
     Generate and execute analysis code with self-correction retry loop.
     Returns (success, result, code, error_message)

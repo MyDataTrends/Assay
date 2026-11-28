@@ -1,11 +1,12 @@
 import logging
 import re
+from pathlib import Path
 from typing import Any
+
 import pandas as pd
 import structlog
 
-from pathlib import Path
-from config import LOG_LEVEL, LOG_DIR, LOG_FILE
+from config import LOG_DIR, LOG_FILE, LOG_LEVEL
 from preprocessing.sanitize import redact, scrub_df
 
 _configured = False
@@ -76,5 +77,5 @@ def log_metrics(source: str, metrics: dict) -> None:
     get_logger("metrics").info("metrics", source=source, metrics=metrics)
 
 # expose via the built-in logging module
-setattr(logging, "log_metrics", log_metrics)
-setattr(logging, "log_decision", log_decision)
+logging.log_metrics = log_metrics
+logging.log_decision = log_decision

@@ -7,19 +7,17 @@ A Julius AI-style chat experience where users can:
 - Get visualizations and insights through conversation
 """
 
-import streamlit as st
-import pandas as pd
-import numpy as np
-from pathlib import Path
-from typing import Optional, Dict, Any, List
-from datetime import datetime
-import json
 import sys
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
 from utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Ensure project root is in path
 # Ensure project root is in path
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(_PROJECT_ROOT) not in sys.path:
@@ -74,44 +72,7 @@ def is_llm_ready() -> bool:
 # Cascade Planner Integration (2026 Execution Hardening)
 # ============================================================================
 
-def cascade_detect_intent(query: str) -> tuple:
-    """
-    Detect intent using the cascade planner's deterministic rules.
-    
-    Returns:
-        Tuple of (intent_name, confidence, cascade_intent_enum)
-    """
-    try:
-        from orchestration import classify_intent, Intent
-        
-        intent, confidence = classify_intent(query)
-        
-        # Map cascade intents to legacy chat_logic intents
-        intent_mapping = {
-            Intent.DESCRIBE_DATA: "informational",
-            Intent.VISUALIZE: "visualization",
-            Intent.TRANSFORM: "analysis",
-            Intent.FILTER: "analysis",
-            Intent.AGGREGATE: "analysis",
-            Intent.MODEL_TRAIN: "analysis",
-            Intent.MODEL_PREDICT: "analysis",
-            Intent.ENRICH_DATA: "analysis",
-            Intent.EXPORT: "analysis",
-            Intent.COMPARE: "analysis",
-            Intent.UNKNOWN: "analysis",
-        }
-        
-        legacy_intent = intent_mapping.get(intent, "analysis")
-        return legacy_intent, confidence, intent
-        
-    except ImportError:
-        return "analysis", 0.5, None
-    except Exception as e:
-        print(f"Cascade intent detection failed: {e}")
-        return "analysis", 0.5, None
-
-
-def cascade_execute(df, query: str, context: dict = None) -> dict:
+def cascade_execute(df, query: str, context: dict | None = None) -> dict:
     """
     Execute a query using the cascade planner.
     
@@ -122,7 +83,7 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
         Dict with keys: success, output, error, intent, steps_completed
     """
     try:
-        from orchestration import get_planner, get_artifact_store
+        from orchestration import get_artifact_store, get_planner
         
         context = context or {}
         context["df"] = df
@@ -163,6 +124,11 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
                 "error": step.error,
                 "output_preview": str(step.result)[:200] if step.result is not None else None,
                 "input_resolution": step.metadata.get("input_resolution", []),
+                "resolved_inputs": step.metadata.get("resolved_inputs", {}),
+                "code_generated": (
+                    step.result.get("code_generated")
+                    if isinstance(step.result, dict) else None
+                ),
             }
             for i, step in enumerate(plan.steps)
         ]
@@ -171,6 +137,8 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
             "success": result.success,
             "output": result.output,
             "error": result.error,
+            "query": query,
+            "persona": plan.metadata.get("persona"),
             "intent": plan.intent.value,
             "intent_method": routing.get("method", ""),
             "plan_id": plan.plan_id,
@@ -189,24 +157,6 @@ def cascade_execute(df, query: str, context: dict = None) -> dict:
         return {"success": False, "error": str(e), "output": None}
 
 
-def should_use_cascade(query: str) -> bool:
-    """
-    Determine if query should use cascade planner vs legacy code generation.
-    
-    With Phase 5 Complete, ALL analytical intents are now natively handled 
-    by the Cascade Planner, including complex modeling and exports.
-    """
-    try:
-        from orchestration import classify_intent, Intent
-        
-        # Verify classification works, but route 100% of queries to cascade
-        intent, confidence = classify_intent(query)
-        return True
-        
-    except ImportError:
-        return False
-
-
 # ============================================================================
 # Learning System Integration + Code Generation
 # ============================================================================
@@ -221,253 +171,6 @@ from orchestration.analysis_codegen import (  # noqa: F401
     get_style_rules,
     safe_execute,
 )
-
-
-def generate_visualization_code(df: pd.DataFrame, query: str, context: str = "", datasets: Optional[Dict[str, pd.DataFrame]] = None) -> str:
-    """Generate Plotly code for a visualization request."""
-    columns = df.columns.tolist()
-    dtypes = {col: str(df[col].dtype) for col in columns}
-    sample = df.head(3).to_string()
-    
-    context_str = f"\nDATASET CONTEXT: {context}\n" if context else ""
-    
-    # RAG Injection
-    rag_context = get_rag_context(query)
-    
-    # Add datasets info if available
-    datasets_info = ""
-    if datasets:
-        datasets_info = "\nAVAILABLE DATASETS (access via 'datasets' dict):\n"
-        for name in datasets:
-             datasets_info += f"- datasets['{name}']\n"
-
-    prompt = f"""Generate Python code to create a Plotly visualization.
-{context_str}
-{datasets_info}
-DATAFRAME (df):
-- Columns: {columns}
-- Types: {dtypes}
-- Sample data:
-{sample}
-
-REQUEST: {query}
-
-Generate ONLY Python code to create a Plotly visualization.
-1. The code must be valid Python.
-2. Use 'df' for the primary dataset (or df = datasets['name'] if referring to others).
-3. Use plotly.express as 'px'.
-4. Store the figure in a variable named 'fig', OR if multiple figures, store them in a list named 'figs'.
-5. Use template="plotly_dark".
-6. Title the chart appropriately based on the data.
-7. DO NOT use multi-line f-strings.
-8. Handle potential missing values if necessary.
-
-Code:"""
-    
-    return get_llm_response(prompt, max_tokens=1500)
-
-
-def safe_execute_viz(code: str, df: pd.DataFrame, datasets: Optional[Dict[str, pd.DataFrame]] = None) -> tuple:
-    """Execute visualization code. Returns (success, fig, error)"""
-    import plotly.express as px
-    
-    code = code.strip()
-    if code.startswith("```"):
-        lines = code.split("\n")
-        code = "\n".join(lines[1:-1] if lines[-1].strip() == "```" else lines[1:])
-    
-    namespace = {"df": df, "pd": pd, "np": np, "px": px, "fig": None, "figs": []}
-    if datasets:
-        namespace["datasets"] = datasets
-        
-    try:
-        exec(code, namespace)
-        
-        # Check for multiple figures first
-        figs = namespace.get("figs")
-        if figs and isinstance(figs, list) and len(figs) > 0:
-            return True, figs, None
-            
-        return True, namespace.get("fig"), None
-    except Exception as e:
-        return False, None, str(e)
-
-
-def fallback_visualization(df: pd.DataFrame, query: str):
-    """
-    Create a reasonable visualization without LLM based on query keywords and data structure.
-    Returns a Plotly figure or None.
-    """
-    import plotly.express as px
-    
-    query_lower = query.lower()
-    num_cols = df.select_dtypes(include=['int64', 'float64', 'float32', 'int32']).columns.tolist()
-    cat_cols = df.select_dtypes(include=['object', 'category']).columns.tolist()
-    
-    if not num_cols:
-        return None
-    
-    # Try to identify what column they're asking about
-    mentioned_cols = []
-    for col in df.columns:
-        if col.lower() in query_lower:
-            mentioned_cols.append(col)
-    
-    try:
-        # "highest" / "top" / "best" -> bar chart sorted descending
-        if any(kw in query_lower for kw in ["highest", "top", "best", "most", "largest"]):
-            if cat_cols and num_cols:
-                # Group by first cat column, sum/mean first num column
-                agg_col = mentioned_cols[0] if mentioned_cols and mentioned_cols[0] in num_cols else num_cols[0]
-                group_col = cat_cols[0]
-                grouped = df.groupby(group_col)[agg_col].sum().nlargest(10).reset_index()
-                fig = px.bar(grouped, x=group_col, y=agg_col, 
-                           title=f"Top 10 {group_col} by {agg_col}",
-                           template="plotly_dark")
-                return fig
-            elif len(num_cols) >= 2:
-                # Show top rows by first numeric column
-                top_df = df.nlargest(10, num_cols[0])
-                fig = px.bar(top_df, y=num_cols[0], title=f"Top 10 by {num_cols[0]}", 
-                           template="plotly_dark")
-                return fig
-        
-        # "trend" / "over time" / "line" -> line chart
-        if any(kw in query_lower for kw in ["trend", "over time", "line", "time"]):
-            y_col = mentioned_cols[0] if mentioned_cols and mentioned_cols[0] in num_cols else num_cols[0]
-            fig = px.line(df.head(100), y=y_col, title=f"{y_col} Trend", template="plotly_dark")
-            return fig
-        
-        # "distribution" / "histogram" -> histogram
-        if any(kw in query_lower for kw in ["distribution", "histogram", "spread"]):
-            col = mentioned_cols[0] if mentioned_cols and mentioned_cols[0] in num_cols else num_cols[0]
-            fig = px.histogram(df, x=col, title=f"Distribution of {col}", template="plotly_dark")
-            return fig
-        
-        # Default: bar chart of aggregated data or line of first numeric column
-        if cat_cols and num_cols:
-            grouped = df.groupby(cat_cols[0])[num_cols[0]].sum().nlargest(10).reset_index()
-            fig = px.bar(grouped, x=cat_cols[0], y=num_cols[0],
-                       title=f"{num_cols[0]} by {cat_cols[0]}", template="plotly_dark")
-            return fig
-        else:
-            fig = px.line(df.head(100), y=num_cols[0], title=f"{num_cols[0]}", template="plotly_dark")
-            return fig
-            
-    except Exception as e:
-        return None
-
-
-# ============================================================================
-# Intent Detection
-# ============================================================================
-
-
-def extract_json_from_response(response: str) -> Optional[Dict]:
-    """Extract JSON object from LLM response text."""
-    try:
-        # Strategy 1: Direct JSON parse
-        return json.loads(response.strip())
-    except json.JSONDecodeError:
-        pass
-    
-    try:
-        # Strategy 2: Extract JSON from code block or substrings
-        import re
-        # Look for { ... } structure
-        matches = re.findall(r'\{[^{}]+\}', response, re.DOTALL)
-        if matches:
-            # Try the first one that parses
-            for match in matches:
-                try:
-                    return json.loads(match)
-                except json.JSONDecodeError:
-                    continue
-        
-        # Look for ```json ... ``` blocks
-        if "```" in response:
-            lines = response.split("\n")
-            json_lines = []
-            in_block = False
-            for line in lines:
-                if "```" in line:
-                    in_block = not in_block
-                    continue
-                if in_block:
-                    json_lines.append(line)
-            if json_lines:
-                return json.loads("\n".join(json_lines))
-                
-    except Exception:
-        pass
-        
-    return None
-
-def detect_intent(query: str, context: str = "") -> str:
-    """
-    Detect intent using Smart Routing.
-    
-    Priority:
-    1. Cascade planner's deterministic rules (fast, no LLM)
-    2. Fast keyword checks
-    3. LLM Smart Routing
-    4. Keyword fallback
-    """
-    query_lower = query.lower()
-    
-    # 0. Fast Keyword Check (Optimization for obvious cases)
-    # "Show me..." is almost always a chart
-    if query_lower.startswith("show me") or any(k in query_lower for k in ["plot", "chart", "graph", "visualization", "visualise", "scatter", "histogram"]):
-        return "visualization"
-        
-    # "Describe/Explain" is almost always text
-    if any(k in query_lower for k in ["describe", "explain", "summarize", "tell me about"]):
-        return "informational"
-
-    # 1. Try Cascade Planner's deterministic detection first (fast, no LLM call)
-    try:
-        legacy_intent, confidence, cascade_intent = cascade_detect_intent(query)
-        if confidence >= 0.8:
-            print(f"[Cascade] Intent: {cascade_intent.value if cascade_intent else legacy_intent} (conf: {confidence:.2f})")
-            return legacy_intent
-    except Exception as e:
-        print(f"Cascade detection skipped: {e}")
-        
-    # 2. LLM Smart Routing
-    try:
-        prompt = f"""Classify the user's intent into one of these categories:
-1. "visualization": The user wants to see a chart, graph, or plot.
-2. "analysis": The user wants a calculation, transformation, or data manipulation (e.g. "average", "filter", "find").
-3. "informational": The user is asking a general question about the dataset or wants a text explanation (e.g. "what is this data?", "explain column X").
-
-QUERY: {query}
-CONTEXT: {context[:500] if context else "None"}
-
-Return ONLY a JSON object: {{"intent": "visualization" | "analysis" | "informational", "confidence": 0.9}}"""
-        
-        response = get_llm_response(prompt, max_tokens=100)
-        data = extract_json_from_response(response)
-        
-        if data and "intent" in data:
-            return data["intent"]
-            
-    except Exception as e:
-        print(f"LLM Routing failed: {e}")
-    
-    # 3. Keyword Fallback (Legacy Logic)
-    viz_keywords = ["chart", "plot", "graph", "visualize", "display", 
-                    "histogram", "scatter", "bar", "line", "pie", "trend"]
-    info_keywords = ["explain", "describe", "what is", "meaning", "define", "summary", "summarize"]
-    
-    for kw in viz_keywords:
-        if kw in query_lower:
-            return "visualization"
-            
-    for kw in info_keywords:
-        if kw in query_lower:
-            return "informational"
-    
-    return "analysis"
 
 
 def generate_informational_response(query: str, context: str = "") -> str:

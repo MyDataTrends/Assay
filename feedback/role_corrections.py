@@ -1,17 +1,16 @@
 import json
 import os
 from pathlib import Path
-from typing import Dict
 
 import pandas as pd
 
-from utils.security import secure_join
 from preprocessing.save_meta import _hash_df
+from utils.security import secure_join
 
 
 def store_role_corrections(
     df: pd.DataFrame | None,
-    corrections: Dict[str, str],
+    corrections: dict[str, str],
     file_path: str = "feedback/role_corrections.json",
 ) -> None:
     """Persist ``corrections`` keyed by the DataFrame hash."""
@@ -19,7 +18,7 @@ def store_role_corrections(
     safe_path = secure_join(dest_dir, Path(file_path).name)
     os.makedirs(dest_dir, exist_ok=True)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         data = {}
@@ -38,12 +37,12 @@ def store_role_corrections(
 def load_role_corrections(
     df: pd.DataFrame | None,
     file_path: str = "feedback/role_corrections.json",
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """Return stored corrections for ``df`` if available."""
     dest_dir = Path(file_path).parent
     safe_path = secure_join(dest_dir, Path(file_path).name)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         return {}
@@ -55,14 +54,14 @@ def load_role_corrections(
 
 
 def store_role_corrections_by_hash(
-    df_hash: str, corrections: Dict[str, str], file_path: str = "feedback/role_corrections.json"
+    df_hash: str, corrections: dict[str, str], file_path: str = "feedback/role_corrections.json"
 ) -> None:
     """Persist ``corrections`` under precomputed ``df_hash``."""
     dest_dir = Path(file_path).parent
     safe_path = secure_join(dest_dir, Path(file_path).name)
     os.makedirs(dest_dir, exist_ok=True)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         data = {}
@@ -77,12 +76,12 @@ def store_role_corrections_by_hash(
 
 def load_role_corrections_by_hash(
     df_hash: str, file_path: str = "feedback/role_corrections.json"
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """Return stored corrections under ``df_hash``."""
     dest_dir = Path(file_path).parent
     safe_path = secure_join(dest_dir, Path(file_path).name)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         return {}

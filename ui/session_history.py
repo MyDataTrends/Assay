@@ -1,8 +1,10 @@
+import json
 import os
 import sqlite3
-import json
-import streamlit as st
+
 import pandas as pd
+import streamlit as st
+
 from ui import redaction_banner
 
 DB_PATH = os.getenv("SESSION_DB_PATH", "session_history.db")

@@ -1,4 +1,5 @@
 import pandas as pd
+
 from config import PROFILE_MAX_COLS, PROFILE_SAMPLE_ROWS
 
 
@@ -66,8 +67,9 @@ def parse_metadata(df: pd.DataFrame) -> dict:
 
 import re
 from pathlib import Path
-from typing import List
+
 import yaml
+
 from utils.security import secure_join
 
 from .column_meta import ColumnMeta, apply_role_feedback
@@ -80,7 +82,7 @@ def _load_roles() -> dict:
     if _ROLES_CACHE is None:
         base = Path(__file__).resolve().parents[1] / "config"
         roles_path = secure_join(base, "semantic_roles.yaml")
-        with open(roles_path, "r", encoding="utf-8") as f:
+        with open(roles_path, encoding="utf-8") as f:
             _ROLES_CACHE = yaml.safe_load(f) or {}
     return _ROLES_CACHE
 
@@ -90,13 +92,13 @@ from utils.role_mapper import map_description_to_role
 
 def infer_column_meta(
     df: pd.DataFrame, descriptions: dict[str, str] | None = None
-) -> List[ColumnMeta]:
+) -> list[ColumnMeta]:
     """Infer column roles for ``df`` using simple name heuristics.
 
     Optionally use ``descriptions`` to map free-text descriptions to roles.
     """
     roles = _load_roles()
-    meta: List[ColumnMeta] = []
+    meta: list[ColumnMeta] = []
     descriptions = descriptions or {}
     for name in df.columns:
         best_role = "unknown"
@@ -108,7 +110,7 @@ def infer_column_meta(
                 if phrase_l and phrase_l in name_l and len(phrase_l) > best_len:
                     best_role = role
                     best_len = len(phrase_l)
-        if name in descriptions and descriptions[name]:
+        if descriptions.get(name):
             desc_role = map_description_to_role(descriptions[name])
             if desc_role != "unknown":
                 best_role = desc_role
@@ -120,7 +122,7 @@ def infer_column_meta(
     return meta
 
 
-def merge_user_labels(meta: List[ColumnMeta], user_labels: dict[str, str]) -> List[ColumnMeta]:
+def merge_user_labels(meta: list[ColumnMeta], user_labels: dict[str, str]) -> list[ColumnMeta]:
     """Override roles in ``meta`` with ``user_labels``."""
     updated = []
     for m in meta:

@@ -9,30 +9,54 @@ Provides a unified interface that:
 This allows gradual migration from the old LLM loading pattern.
 """
 import logging
-from typing import Optional, List, Dict, Any
+from typing import Any
 
 logger = logging.getLogger(__name__)
+
+
+def _llm_disabled() -> bool:
+    """Explicit user opt-out ("No LLM" in settings). Read at call time."""
+    try:
+        from config import get_bool
+        return get_bool("ASSAY_DISABLE_LLM", False)
+    except Exception:
+        return False
 
 
 def get_llm_completion(
     prompt: str,
     max_tokens: int = 512,
     temperature: float = 0.7,
+    persona=None,
     **kwargs
 ) -> str:
     """
     Get a completion from the active LLM.
-    
+
     Tries LLM Manager first, falls back to existing singleton.
-    
+
     Args:
         prompt: Input prompt
         max_tokens: Maximum tokens to generate
         temperature: Sampling temperature
-        
+        persona: Optional PersonaContext (ADR-001); rendered into the prompt
+            as user context. Never forwarded to providers.
+
     Returns:
         Generated text, or empty string if no LLM available
     """
+    if _llm_disabled():
+        return ""
+
+    if persona is not None:
+        try:
+            from orchestration.persona import persona_prompt_fragment
+            fragment = persona_prompt_fragment(persona)
+            if fragment:
+                prompt = f"{fragment}\n\n{prompt}"
+        except Exception as e:
+            logger.debug(f"Persona enrichment skipped: {e}")
+
     # Try LLM Manager first
     try:
         from llm_manager.registry import get_registry
@@ -73,6 +97,7 @@ def get_llm_completion(
     # Fallback: If we still don't have a result (either no active model, or it failed)
     try:
         from pathlib import Path
+
         from llm_manager.subprocess_manager import get_llm_subprocess
         
         model_dir = Path(__file__).resolve().parents[1] / "adm" / "llm_backends" / "local_model"
@@ -92,7 +117,7 @@ def get_llm_completion(
 
 
 def get_llm_chat(
-    messages: List[Dict[str, str]],
+    messages: list[dict[str, str]],
     max_tokens: int = 512,
     temperature: float = 0.7,
     **kwargs
@@ -135,6 +160,9 @@ def is_llm_available() -> bool:
     
     Loading happens lazily when the user actually runs a query.
     """
+    if _llm_disabled():
+        return False
+
     # Check if gguf files exist (most reliable check)
     try:
         from pathlib import Path
@@ -209,7 +237,7 @@ Provide a clear, concise analysis based on the data:"""
     return get_llm_completion(prompt, max_tokens=1024, temperature=0.3)
 
 
-def suggest_visualizations(df) -> List[Dict[str, Any]]:
+def suggest_visualizations(df) -> list[dict[str, Any]]:
     """
     Use LLM to suggest visualizations for a dataset.
     
@@ -220,7 +248,7 @@ def suggest_visualizations(df) -> List[Dict[str, Any]]:
     
     columns = df.columns.tolist()
     dtypes = df.dtypes.to_dict()
-    dtype_str = ", ".join(f"{col}: {str(dtype)}" for col, dtype in dtypes.items())
+    dtype_str = ", ".join(f"{col}: {dtype!s}" for col, dtype in dtypes.items())
 
     try:
         sample_data = df.head(3).to_string(index=False)
@@ -284,7 +312,7 @@ JSON:"""
             if parsed:
                 return parsed
         
-        logger.warning(f"suggest_visualizations: Could not parse JSON from response")
+        logger.warning("suggest_visualizations: Could not parse JSON from response")
         return []
         
     except Exception as e:
@@ -292,7 +320,7 @@ JSON:"""
         return []
 
 
-def generate_insight(df, chart_type: str, x_col: str, y_col: str = None) -> str:
+def generate_insight(df, chart_type: str, x_col: str, y_col: str | None = None) -> str:
     """
     Generate a natural language insight for a visualization.
     

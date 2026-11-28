@@ -5,13 +5,12 @@ from __future__ import annotations  # Defer type annotation evaluation
 
 import logging
 import uuid
-from typing import Any, Dict, List, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 # Lazy imports - heavy libraries imported inside methods when needed
 if TYPE_CHECKING:
-    import pandas as pd
-    import numpy as np
-from . import BaseTool, ToolCategory, ToolParameter, register_category, success_response, error_response
+    pass
+from . import BaseTool, ToolCategory, ToolParameter, error_response, register_category, success_response
 
 logger = logging.getLogger(__name__)
 analysis_category = ToolCategory()
@@ -24,12 +23,10 @@ class DescribeDatasetTool(BaseTool):
     description = "Get comprehensive statistics for a dataset."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp", "sales_2024"])]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
-        import numpy as np
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -65,15 +62,14 @@ class DetectAnomaliesTool(BaseTool):
     description = "Find anomalies/outliers in dataset columns."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp", "sales_2024"]),
             ToolParameter("columns", "array", "Columns to check", items={"type": "string"}, examples=[["price", "revenue"]]),
             ToolParameter("method", "string", "Detection method", enum=["iqr", "zscore"], default="iqr"),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         import numpy as np
         if not session:
             return error_response("Session required")
@@ -110,12 +106,10 @@ class RunCorrelationAnalysisTool(BaseTool):
     description = "Compute correlations between numeric columns."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp", "sales_2024"])]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
-        import numpy as np
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -145,7 +139,7 @@ class ClusterDataTool(BaseTool):
     description = "Run clustering algorithm on dataset."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp"]),
             ToolParameter("n_clusters", "number", "Number of clusters", default=3),
@@ -153,9 +147,8 @@ class ClusterDataTool(BaseTool):
             ToolParameter("save_as", "string", "Save clustered dataset as", examples=["clustered_sales"]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         import pandas as pd
-        import numpy as np
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -198,15 +191,14 @@ class ForecastTool(BaseTool):
     description = "Run time series forecasting."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp"]),
             ToolParameter("target", "string", "Target column", required=True, examples=["value", "revenue"]),
             ToolParameter("periods", "number", "Periods to forecast", default=10),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         import numpy as np
         if not session:
             return error_response("Session required")
@@ -243,16 +235,14 @@ class RunClassificationTool(BaseTool):
     description = "Train a classification model."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["sales_2024"]),
             ToolParameter("target", "string", "Target column", required=True, examples=["churn", "category"]),
             ToolParameter("features", "array", "Feature columns", items={"type": "string"}, examples=[["age", "income", "tenure"]]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
-        import numpy as np
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -261,8 +251,11 @@ class RunClassificationTool(BaseTool):
         
         try:
             from sklearn.ensemble import RandomForestClassifier
+            from sklearn.metrics import (  # noqa: F401 - probe: presence of the import is the check
+                accuracy_score,
+                classification_report,
+            )
             from sklearn.model_selection import train_test_split
-            from sklearn.metrics import accuracy_score, classification_report
         except ImportError:
             return error_response("sklearn required")
         
@@ -272,7 +265,7 @@ class RunClassificationTool(BaseTool):
         if target not in df.columns:
             return error_response(f"Target not found: {target}")
         
-        df_clean = df[features + [target]].dropna()
+        df_clean = df[[*features, target]].dropna()
         X, y = df_clean[features], df_clean[target]
         
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
@@ -298,16 +291,14 @@ class RunRegressionTool(BaseTool):
     description = "Train a regression model."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("dataset_id", "string", "Dataset ID", required=True, examples=["fred_gdp"]),
             ToolParameter("target", "string", "Target column", required=True, examples=["value", "price"]),
             ToolParameter("features", "array", "Feature columns", items={"type": "string"}, examples=[["year", "month", "region"]]),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
-        import numpy as np
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         df = session.get_dataset(arguments["dataset_id"])
@@ -316,15 +307,15 @@ class RunRegressionTool(BaseTool):
         
         try:
             from sklearn.ensemble import RandomForestRegressor
+            from sklearn.metrics import mean_absolute_error, r2_score
             from sklearn.model_selection import train_test_split
-            from sklearn.metrics import r2_score, mean_absolute_error
         except ImportError:
             return error_response("sklearn required")
         
         target = arguments["target"]
         features = arguments.get("features") or [c for c in df.select_dtypes(include=['int64', 'float64']).columns if c != target]
         
-        df_clean = df[features + [target]].dropna()
+        df_clean = df[[*features, target]].dropna()
         X, y = df_clean[features], df_clean[target]
         
         X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
@@ -352,12 +343,10 @@ class ExplainPredictionsTool(BaseTool):
     description = "Get feature importance and model explanations."
     category = "analysis"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [ToolParameter("model_id", "string", "Model ID", required=True, examples=["model_abc123"])]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
-        import pandas as pd
-        import numpy as np
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         if not session:
             return error_response("Session required")
         

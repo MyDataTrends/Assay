@@ -2,12 +2,11 @@
 Teaching Mode - Explicitly teach Assay new skills.
 Allows users to add examples to the Vector Store for RAG retrieval.
 """
-import streamlit as st
-import pandas as pd
-import numpy as np
 import sys
 from pathlib import Path
-import traceback
+
+import pandas as pd
+import streamlit as st
 
 # Ensure project root is in path
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -16,8 +15,8 @@ if str(_PROJECT_ROOT) not in sys.path:
 
 # Import learning components
 try:
-    from learning.vector_store import VectorStore
     from learning.embeddings import EmbeddingModel
+    from learning.vector_store import VectorStore
     LEARNING_AVAILABLE = True
 except ImportError as e:
     LEARNING_AVAILABLE = False

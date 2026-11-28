@@ -1,8 +1,8 @@
 
 from __future__ import annotations
 
-from typing import Callable, Mapping, Any
-
+from collections.abc import Callable, Mapping
+from typing import Any
 
 
 def orchestrate_dashboard(
@@ -30,9 +30,10 @@ def orchestrate_dashboard(
         dict: Dashboard layout with selected visualizations and insights.
     """
     from chatbot.decision import decide_action
-    from orchestration.analysis_selector import select_analyzer
-    from feedback.ratings import get_average_rating
     from scripts.visualization_selector import infer_visualization_type
+
+    from feedback.ratings import get_average_rating
+    from orchestration.analysis_selector import select_analyzer
 
     # Step 1: Determine requested action from chatbot
     # ``decide_action`` maps the raw intent to either a modeling request,

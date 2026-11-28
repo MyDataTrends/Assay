@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import Callable, Optional, Dict, List
+from collections.abc import Callable
 
 import pandas as pd
-
 
 # -------------------------------------------------------------
 # Helper functions
@@ -38,7 +37,7 @@ def _implausible_str(value: str) -> bool:
     return bool(re.fullmatch(r"\d{5,}", token))
 
 
-def _count_mismatches(values: List, columns: List[str], schema: Dict[str, type]) -> int:
+def _count_mismatches(values: list, columns: list[str], schema: dict[str, type]) -> int:
     mismatches = 0
     for val, col in zip(values, columns):
         typ = schema[col]
@@ -53,10 +52,10 @@ def _count_mismatches(values: List, columns: List[str], schema: Dict[str, type])
 
 def detect_misaligned_rows(
     df: pd.DataFrame,
-    expected_schema: Dict[str, type],
+    expected_schema: dict[str, type],
     use_llm: bool = False,
-    llm_fn: Optional[Callable[[str], Dict]] = None,
-) -> Dict:
+    llm_fn: Callable[[str], dict] | None = None,
+) -> dict:
     """Detect rows that are likely misaligned.
 
     Parameters
@@ -72,8 +71,8 @@ def detect_misaligned_rows(
     """
 
     columns = list(expected_schema.keys())
-    issues: Dict[int, List[str]] = {}
-    suggestions: Dict[int, Dict] = {}
+    issues: dict[int, list[str]] = {}
+    suggestions: dict[int, dict] = {}
 
     for row in df.itertuples(index=True):
         idx = row.Index
@@ -93,8 +92,8 @@ def detect_misaligned_rows(
         if row_issues:
             values = [row_dict[c] for c in columns]
             baseline = _count_mismatches(values, columns, expected_schema)
-            left_values = values[1:] + [None]
-            right_values = [None] + values[:-1]
+            left_values = [*values[1:], None]
+            right_values = [None, *values[:-1]]
             left_m = _count_mismatches(left_values, columns, expected_schema)
             right_m = _count_mismatches(right_values, columns, expected_schema)
             if left_m < baseline and left_m <= right_m:

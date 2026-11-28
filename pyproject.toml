@@ -39,7 +39,8 @@ dependencies = [
     "structlog",
     "scipy>=1.13.0",
     "pillow",
-    "openpyxl==3.0.10",
+    # pandas>=2.2 requires openpyxl>=3.1.0; the old pin broke all .xlsx uploads
+    "openpyxl>=3.1.0",
     "fuzzywuzzy==0.18.0",
     # Security pins
     "urllib3>=2.6.3",
@@ -93,3 +94,22 @@ exclude = ["tests*", "notebooks*", "docs*", "infra*", "examples*", ".venv*"]
 [tool.ruff]
 line-length = 120
 target-version = "py310"
+extend-exclude = ["notebooks", "legacy", ".venv", "adm"]
+
+[tool.ruff.lint]
+# Explicit, or the enabled rule set drifts with the ruff version — the same
+# checkout reported 461 findings under ruff's documented defaults and 3205
+# under this version's resolved set.
+select = ["E", "F", "I", "UP", "B", "C4", "PIE", "RUF"]
+ignore = [
+    "E501",    # line length: enforced by the formatter, not worth churn here
+    "E402",    # entry points must fix sys.path before importing the package
+    "B008",    # function calls in argument defaults (Streamlit/FastAPI idiom)
+    "RUF012",  # ClassVar annotations on mutable defaults: noisy for tool/agent registries
+    "RUF001",  # "ambiguous" unicode: prose here deliberately uses en/em dashes and arrows
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]   # re-exports are the point of a package __init__
+"tests/**" = ["F401", "F811"]
+"**/test_*.py" = ["F401", "F811"]

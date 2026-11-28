@@ -1,5 +1,6 @@
-import os
 import logging
+import os
+
 N_JOBS = int(os.getenv("ML_N_JOBS", "-1"))
 import numpy as np
 import pandas as pd
@@ -129,6 +130,11 @@ def _quick_model_search(X, y, task: str):
 
     candidates = []
     allowlist = MODEL_ALLOWLIST.get(task, [])
+    # 'Advanced models' UI toggle: read at call time so settings apply to the
+    # next run without a reload. Disabling leaves the linear baselines.
+    from config import get_bool
+    if not get_bool("ASSAY_ADVANCED_MODELS", True):
+        allowlist = [m for m in allowlist if m not in ("lightgbm", "xgboost")]
     if task == "classification":
         from sklearn.linear_model import LogisticRegression
 
@@ -207,9 +213,9 @@ def select_best_model(X, y, task: str = "regression"):
     if ALLOW_FULL_COMPARE_MODELS:
         try:
             if task == "classification":
-                from pycaret.classification import setup, compare_models, add_metric
+                from pycaret.classification import add_metric, compare_models, setup
             else:
-                from pycaret.regression import setup, compare_models, add_metric
+                from pycaret.regression import add_metric, compare_models, setup
         except Exception:  # pragma: no cover - optional dependency
             setup = compare_models = add_metric = None
     else:  # pragma: no cover - feature flag disabled
@@ -241,18 +247,38 @@ def select_best_model(X, y, task: str = "regression"):
 
 
 def evaluate_model(model, X_val, y_val):
-    """Return evaluation metrics for ``model`` on validation data."""
+    """Return evaluation metrics for ``model`` on validation data.
+
+    Classification targets are label-encoded before the numeric metrics are
+    computed, and reported with accuracy alongside. Without this, a
+    categorical target (e.g. Churn = "Yes"/"No") reached abs() as a string
+    and took down the whole pipeline.
+    """
     preds = model.predict(X_val)
-    r2 = r2_score(y_val, preds)
-    mape_val = safe_mape(y_val, preds)  # Use safe version
-    mae_val = custom_mae(y_val, preds)
-    rmse_val = custom_rmse(y_val, preds)
-    return {
-        "r2": float(r2),
-        "mape": float(mape_val),
-        "mae": float(mae_val),
-        "rmse": float(rmse_val),
+
+    y_true = pd.Series(y_val).reset_index(drop=True)
+    y_pred = pd.Series(preds).reset_index(drop=True)
+
+    is_classification = not (
+        pd.api.types.is_numeric_dtype(y_true) and pd.api.types.is_numeric_dtype(y_pred)
+    )
+    accuracy = None
+    if is_classification:
+        accuracy = float((y_true.astype(str) == y_pred.astype(str)).mean())
+        # Encode both sides through one shared mapping so the codes line up
+        categories = pd.Index(sorted(set(y_true.astype(str)) | set(y_pred.astype(str))))
+        y_true = y_true.astype(str).map({c: i for i, c in enumerate(categories)})
+        y_pred = y_pred.astype(str).map({c: i for i, c in enumerate(categories)})
+
+    metrics = {
+        "r2": float(r2_score(y_true, y_pred)),
+        "mape": float(safe_mape(y_true, y_pred)),
+        "mae": float(custom_mae(y_true, y_pred)),
+        "rmse": float(custom_rmse(y_true, y_pred)),
     }
+    if accuracy is not None:
+        metrics["accuracy"] = accuracy
+    return metrics
 
 
 def run_regression(X: pd.DataFrame, y: pd.Series, test_size: float = 0.2) -> dict:
@@ -268,8 +294,8 @@ def run_regression(X: pd.DataFrame, y: pd.Series, test_size: float = 0.2) -> dic
         Dict with model, predictions, and honest test metrics
     """
     from sklearn.ensemble import RandomForestRegressor
-    from sklearn.model_selection import train_test_split
     from sklearn.metrics import mean_absolute_error
+    from sklearn.model_selection import train_test_split
     
     # Honest train/test split
     if len(X) >= 10:
@@ -292,7 +318,7 @@ def run_regression(X: pd.DataFrame, y: pd.Series, test_size: float = 0.2) -> dic
     test_metrics["mae"] = float(mean_absolute_error(y_test, test_preds))
     
     # Also evaluate on TRAIN set (for comparison)
-    train_preds = model.predict(X_train)
+    model.predict(X_train)
     train_metrics = evaluate_model(model, X_train, y_train)
     
     # Full predictions for visualization

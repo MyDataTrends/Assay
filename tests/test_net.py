@@ -1,7 +1,8 @@
+import time
+
+import pytest
 import requests
 import responses
-import time
-import pytest
 
 from utils.net import request_with_retry
 

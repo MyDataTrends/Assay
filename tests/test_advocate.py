@@ -2,11 +2,12 @@
 Tests for the Advocate agent.
 """
 
-import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
+import pytest
+
+from agents.advocate import ISSUE_TYPES, AdvocateAgent
 from agents.base import AgentConfig, Priority
-from agents.advocate import AdvocateAgent, ISSUE_TYPES
 
 
 class TestAdvocateAgent:
@@ -71,7 +72,7 @@ class TestAdvocateAgent:
 
     def test_issue_types_have_labels(self):
         """All issue types map to GitHub labels."""
-        for type_name, info in ISSUE_TYPES.items():
+        for _type_name, info in ISSUE_TYPES.items():
             assert "labels" in info
             assert len(info["labels"]) >= 1
             assert "emoji" in info

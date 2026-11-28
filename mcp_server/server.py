@@ -13,14 +13,18 @@ import asyncio
 import json
 import logging
 import sys
-import traceback
-from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Union
-from datetime import datetime
 import time
+import traceback
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
-from .config import get_config, MCPConfig
-from .session import get_session_manager, MCPSession, SessionManager
+if TYPE_CHECKING:  # aiohttp is an optional dependency, imported inside run_http
+    from aiohttp import web
+
+from .config import MCPConfig, get_config
+from .session import MCPSession, SessionManager, get_session_manager
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +49,12 @@ class ToolDefinition:
     """Definition of an MCP tool."""
     name: str
     description: str
-    input_schema: Dict[str, Any]
+    input_schema: dict[str, Any]
     handler: Callable
     category: str = "general"
     requires_session: bool = True
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to MCP tool format."""
         return {
             "name": self.name,
@@ -67,9 +71,9 @@ class ResourceDefinition:
     name: str
     description: str
     mime_type: str = "application/json"
-    handler: Optional[Callable] = None
+    handler: Callable | None = None
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert to MCP resource format."""
         return {
             "uri": self.uri,
@@ -89,15 +93,15 @@ class MCPServer:
     
     def __init__(
         self,
-        config: Optional[MCPConfig] = None,
-        session_manager: Optional[SessionManager] = None
+        config: MCPConfig | None = None,
+        session_manager: SessionManager | None = None
     ):
         self.config = config or get_config()
         self.session_manager = session_manager or get_session_manager()
         
         # Registered tools and resources
-        self._tools: Dict[str, ToolDefinition] = {}
-        self._resources: Dict[str, ResourceDefinition] = {}
+        self._tools: dict[str, ToolDefinition] = {}
+        self._resources: dict[str, ResourceDefinition] = {}
         
         # Server info
         self.name = "assay-mcp"
@@ -161,9 +165,9 @@ class MCPServer:
     
     async def _handle_session_create(
         self, 
-        arguments: Dict[str, Any], 
-        session: Optional[MCPSession] = None
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any], 
+        session: MCPSession | None = None
+    ) -> dict[str, Any]:
         """Handle session_create tool call."""
         user_id = arguments.get("user_id")
         session = self.session_manager.create_session(user_id=user_id)
@@ -175,9 +179,9 @@ class MCPServer:
     
     async def _handle_session_status(
         self, 
-        arguments: Dict[str, Any],
-        session: Optional[MCPSession] = None
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any],
+        session: MCPSession | None = None
+    ) -> dict[str, Any]:
         """Handle session_status tool call."""
         session_id = arguments.get("session_id")
         target_session = self.session_manager.get_session(session_id)
@@ -187,9 +191,9 @@ class MCPServer:
     
     async def _handle_session_list(
         self, 
-        arguments: Dict[str, Any],
-        session: Optional[MCPSession] = None
-    ) -> Dict[str, Any]:
+        arguments: dict[str, Any],
+        session: MCPSession | None = None
+    ) -> dict[str, Any]:
         """Handle session_list tool call."""
         sessions = self.session_manager.list_sessions()
         return {
@@ -210,11 +214,11 @@ class MCPServer:
         self._resources[resource.uri] = resource
         logger.debug(f"Registered resource: {resource.uri}")
     
-    def list_tools(self) -> List[Dict[str, Any]]:
+    def list_tools(self) -> list[dict[str, Any]]:
         """Get list of all registered tools."""
         return [tool.to_dict() for tool in self._tools.values()]
     
-    def list_resources(self) -> List[Dict[str, Any]]:
+    def list_resources(self) -> list[dict[str, Any]]:
         """Get list of all registered resources."""
         # Static resources
         resources = [res.to_dict() for res in self._resources.values()]
@@ -238,7 +242,7 @@ class MCPServer:
             
         return resources
     
-    async def handle_request(self, request: Dict[str, Any]) -> Dict[str, Any]:
+    async def handle_request(self, request: dict[str, Any]) -> dict[str, Any]:
         """
         Handle a JSON-RPC 2.0 request.
         
@@ -249,18 +253,23 @@ class MCPServer:
             JSON-RPC response object
         """
         request_id = request.get("id")
-        
+
         try:
             # Validate request
             if "jsonrpc" not in request or request["jsonrpc"] != "2.0":
                 return self._error_response(request_id, INVALID_REQUEST, "Invalid JSON-RPC version")
-            
+
             method = request.get("method")
             params = request.get("params", {})
-            
+
             if not method:
                 return self._error_response(request_id, INVALID_REQUEST, "Missing method")
-            
+
+            # JSON-RPC notifications (no id) must be accepted silently and
+            # never answered — e.g. the MCP handshake's notifications/initialized.
+            if request_id is None and method.startswith("notifications/"):
+                return None
+
             # Route to appropriate handler
             result = await self._route_method(method, params)
             
@@ -274,7 +283,7 @@ class MCPServer:
             logger.error(f"Error handling request: {e}\n{traceback.format_exc()}")
             return self._error_response(request_id, INTERNAL_ERROR, str(e))
     
-    async def _route_method(self, method: str, params: Dict[str, Any]) -> Any:
+    async def _route_method(self, method: str, params: dict[str, Any]) -> Any:
         """Route a method call to the appropriate handler."""
         
         # Initialize request
@@ -303,7 +312,7 @@ class MCPServer:
         
         raise ValueError(f"Unknown method: {method}")
     
-    async def _handle_initialize(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_initialize(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle MCP initialize request."""
         return {
             "protocolVersion": "2024-11-05",
@@ -317,7 +326,7 @@ class MCPServer:
             }
         }
     
-    async def _handle_tool_call(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_tool_call(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle tool execution request."""
         tool_name = params.get("name")
         arguments = params.get("arguments", {})
@@ -389,7 +398,7 @@ class MCPServer:
             
             raise
     
-    async def _handle_resource_read(self, params: Dict[str, Any]) -> Dict[str, Any]:
+    async def _handle_resource_read(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle resource read request."""
         uri = params.get("uri")
         if not uri:
@@ -422,7 +431,7 @@ class MCPServer:
                 # Check directly
                 content = await read_resource(uri, session=self.session_manager.get_last_session())
             except Exception as e:
-                raise ValueError(f"Resource not found or error reading: {e}")
+                raise ValueError(f"Resource not found or error reading: {e}") from e
         
         return {
             "contents": [
@@ -440,7 +449,7 @@ class MCPServer:
         code: int, 
         message: str,
         data: Any = None
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Create a JSON-RPC error response."""
         error = {"code": code, "message": message}
         if data:
@@ -455,9 +464,22 @@ class MCPServer:
     # Stdio Transport
     # =========================================================================
     
-    async def run_stdio(self) -> None:
+    def run_stdio(self) -> None:
+        """Serve JSON-RPC over stdio (blocking; owns its event loop).
+
+        Reading stdin happens synchronously on the main thread, and each
+        request is driven to completion on a single event loop. Two Windows
+        constraints forced this shape:
+
+        * connect_read_pipe() cannot register a console/pipe handle with the
+          Proactor loop (WinError 6).
+        * A background thread parked in a blocking stdin read stalls the
+          Proactor loop, so awaited tool handlers did not complete until the
+          client disconnected — every tool call appeared to hang for exactly
+          as long as the client held stdin open.
+        """
         logger.info("Starting MCP server (stdio transport)")
-        
+
         if sys.stdin.isatty():
             logger.error(
                 "Stdio transport requires redirected pipes. "
@@ -466,64 +488,67 @@ class MCPServer:
             return
 
         self._running = True
-        
-        reader = asyncio.StreamReader()
-        protocol = asyncio.StreamReaderProtocol(reader)
-        
-        await asyncio.get_event_loop().connect_read_pipe(
-            lambda: protocol, sys.stdin
-        )
-        
-        writer_transport, writer_protocol = await asyncio.get_event_loop().connect_write_pipe(
-            asyncio.streams.FlowControlMixin, sys.stdout
-        )
-        writer = asyncio.StreamWriter(
-            writer_transport, writer_protocol, reader, asyncio.get_event_loop()
-        )
-        
-        while self._running:
-            try:
-                # Read line (JSON-RPC message)
-                line = await reader.readline()
-                if not line:
-                    break
-                
-                # Parse request
+        loop = asyncio.new_event_loop()
+        try:
+            while self._running:
                 try:
-                    request = json.loads(line.decode('utf-8'))
-                except json.JSONDecodeError as e:
-                    response = self._error_response(None, PARSE_ERROR, str(e))
-                    await self._write_response(writer, response)
-                    continue
-                
-                # Handle request
-                response = await self.handle_request(request)
-                await self._write_response(writer, response)
-                
-            except asyncio.CancelledError:
-                break
-            except Exception as e:
-                logger.error(f"Stdio error: {e}")
-                response = self._error_response(None, INTERNAL_ERROR, str(e))
-                await self._write_response(writer, response)
-        
+                    line = sys.stdin.readline()
+                    if not line:  # EOF: client disconnected
+                        break
+                    line = line.strip()
+                    if not line:
+                        continue
+
+                    # Parse request
+                    try:
+                        request = json.loads(line)
+                    except json.JSONDecodeError as e:
+                        self._write_response_sync(
+                            self._error_response(None, PARSE_ERROR, str(e)))
+                        continue
+
+                    # Handle request on this loop, to completion
+                    response = loop.run_until_complete(self.handle_request(request))
+                    self._write_response_sync(response)
+
+                except KeyboardInterrupt:
+                    break
+                except Exception as e:
+                    logger.error(f"Stdio error: {e}")
+                    try:
+                        self._write_response_sync(
+                            self._error_response(None, INTERNAL_ERROR, str(e)))
+                    except OSError:
+                        break  # stdout is gone; the client is no longer there
+        finally:
+            loop.close()
+
         logger.info("MCP server (stdio) stopped")
-    
+
+    def _write_response_sync(self, response: dict[str, Any] | None) -> None:
+        """Write one JSON-RPC response line to stdout.
+
+        Notifications produce no response — handle_request returns None for
+        them, and nothing must be written.
+        """
+        if response is None:
+            return
+        sys.stdout.write(json.dumps(response) + "\n")
+        sys.stdout.flush()
+
     async def _write_response(
-        self, 
-        writer: asyncio.StreamWriter, 
-        response: Dict[str, Any]
+        self,
+        writer: asyncio.StreamWriter | None,
+        response: dict[str, Any] | None,
     ) -> None:
-        """Write a JSON-RPC response."""
-        data = json.dumps(response) + "\n"
-        writer.write(data.encode('utf-8'))
-        await writer.drain()
+        """Async shim kept for the HTTP path and existing callers/tests."""
+        self._write_response_sync(response)
     
     # =========================================================================
     # HTTP Transport
     # =========================================================================
     
-    async def run_http(self, host: Optional[str] = None, port: Optional[int] = None) -> None:
+    async def run_http(self, host: str | None = None, port: int | None = None) -> None:
         """Run the MCP server using HTTP transport."""
         try:
             from aiohttp import web
@@ -609,7 +634,7 @@ class MCPServer:
 
 
 def create_server(
-    config: Optional[MCPConfig] = None,
+    config: MCPConfig | None = None,
     register_all_tools: bool = True
 ) -> MCPServer:
     """
@@ -673,26 +698,28 @@ def main():
     # Create server
     server = create_server()
     
-    async def run():
-        if args.transport == "stdio":
-            await server.run_stdio()
-        elif args.transport == "http":
-            await server.run_http(args.host, args.port)
-        else:
-            # Run both
-            await asyncio.gather(
-                server.run_stdio(),
-                server.run_http(args.host, args.port)
-            )
-    
     try:
-        asyncio.run(run())
+        if args.transport == "stdio":
+            # Blocking; owns its own event loop (see run_stdio docstring)
+            server.run_stdio()
+        elif args.transport == "http":
+            asyncio.run(server.run_http(args.host, args.port))
+        else:
+            # Serve HTTP on a background thread, stdio on the main thread
+            import threading
+
+            threading.Thread(
+                target=lambda: asyncio.run(server.run_http(args.host, args.port)),
+                daemon=True,
+            ).start()
+            server.run_stdio()
     except KeyboardInterrupt:
         server.stop()
 
 
 import atexit
 import signal
+
 
 def _force_exit_handler():
     """Ensure all tasks are cancelled and loops stopped on exit."""

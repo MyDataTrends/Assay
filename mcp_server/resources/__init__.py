@@ -14,10 +14,11 @@ Examples:
 """
 from __future__ import annotations
 
-import logging
-from typing import Any, Dict, List, Optional, Callable, Awaitable
-from dataclasses import dataclass
 import abc
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -37,18 +38,16 @@ class BaseResourceProvider(abc.ABC):
     name: str = "base"
     
     @abc.abstractmethod
-    def list_resources(self) -> List[ResourceInfo]:
+    def list_resources(self) -> list[ResourceInfo]:
         """List available resources."""
-        pass
     
     @abc.abstractmethod
     async def read_resource(self, uri: str, session=None) -> Any:
         """Read content of a resource."""
-        pass
 
 
 # Global registry of resource providers
-_resource_providers: Dict[str, BaseResourceProvider] = {}
+_resource_providers: dict[str, BaseResourceProvider] = {}
 
 
 def register_provider(provider: BaseResourceProvider) -> BaseResourceProvider:
@@ -57,12 +56,12 @@ def register_provider(provider: BaseResourceProvider) -> BaseResourceProvider:
     return provider
 
 
-def get_provider(name: str) -> Optional[BaseResourceProvider]:
+def get_provider(name: str) -> BaseResourceProvider | None:
     """Get a provider by name."""
     return _resource_providers.get(name)
 
 
-def list_all_resources() -> List[ResourceInfo]:
+def list_all_resources() -> list[ResourceInfo]:
     """List all resources from all providers."""
     resources = []
     for provider in _resource_providers.values():
@@ -88,7 +87,7 @@ async def read_resource(uri: str, session=None) -> Any:
         if len(parts) != 2:
             raise ValueError("Invalid URI format")
         
-        provider_name, path = parts
+        provider_name, _path = parts
         
         provider = get_provider(provider_name)
         if not provider:
@@ -96,8 +95,8 @@ async def read_resource(uri: str, session=None) -> Any:
             
         return await provider.read_resource(uri, session=session)
         
-    except ValueError as e:
+    except ValueError:
         raise
     except Exception as e:
         logger.error(f"Error reading resource {uri}: {e}")
-        raise RuntimeError(f"Failed to read resource: {e}")
+        raise RuntimeError(f"Failed to read resource: {e}") from e

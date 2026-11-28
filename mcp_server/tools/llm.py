@@ -3,8 +3,9 @@ MCP LLM Management Tools - Control local model operations.
 """
 
 import logging
-from typing import Any, Dict, List
-from . import BaseTool, ToolCategory, ToolParameter, register_category, success_response, error_response
+from typing import Any
+
+from . import BaseTool, ToolCategory, ToolParameter, error_response, register_category, success_response
 
 logger = logging.getLogger(__name__)
 llm_category = ToolCategory()
@@ -18,10 +19,10 @@ class LLMStatusTool(BaseTool):
     category = "llm"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from llm_manager.subprocess_manager import get_llm_subprocess
             manager = get_llm_subprocess()
@@ -37,10 +38,10 @@ class LLMListModelsTool(BaseTool):
     category = "llm"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from llm_manager.scanner import scan_for_models
             models = scan_for_models()
@@ -55,14 +56,14 @@ class LLMLoadTool(BaseTool):
     category = "llm"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("model_path", "string", "Path to GGUF model file", required=True, examples=["models/llama-3-8b.gguf"]),
             ToolParameter("n_ctx", "number", "Context window size", default=2048),
             ToolParameter("n_gpu_layers", "number", "GPU layers to offload", default=0),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from llm_manager.subprocess_manager import get_llm_subprocess
             manager = get_llm_subprocess()
@@ -84,10 +85,10 @@ class LLMUnloadTool(BaseTool):
     category = "llm"
     requires_session = False
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return []
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from llm_manager.subprocess_manager import get_llm_subprocess
             manager = get_llm_subprocess()
@@ -102,7 +103,7 @@ class LLMChatTool(BaseTool):
     description = "Send chat completion request to local LLM."
     category = "llm"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("messages", "array", "Chat messages", required=True, items={
                 "type": "object",
@@ -112,7 +113,7 @@ class LLMChatTool(BaseTool):
             ToolParameter("temperature", "number", "Sampling temperature", default=0.7),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from llm_manager.subprocess_manager import get_llm_subprocess
             manager = get_llm_subprocess()
@@ -138,14 +139,14 @@ class LLMCompleteTool(BaseTool):
     description = "Send text completion request to local LLM."
     category = "llm"
     
-    def get_parameters(self) -> List[ToolParameter]:
+    def get_parameters(self) -> list[ToolParameter]:
         return [
             ToolParameter("prompt", "string", "Prompt text", required=True, examples=["Once upon a time"]),
             ToolParameter("max_tokens", "number", "Max tokens", default=256),
             ToolParameter("temperature", "number", "Temperature", default=0.7),
         ]
     
-    async def execute(self, arguments: Dict[str, Any], session=None) -> Dict[str, Any]:
+    async def execute(self, arguments: dict[str, Any], session=None) -> dict[str, Any]:
         try:
             from llm_manager.subprocess_manager import get_llm_subprocess
             manager = get_llm_subprocess()

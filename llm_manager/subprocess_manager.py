@@ -7,15 +7,14 @@ Handles:
 - Clean shutdown
 - Loading/unloading models via HTTP
 """
-import subprocess
-import threading
-import time
 import logging
 import os
-import sys
 import socket
+import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
-from typing import Optional
 
 import requests
 
@@ -48,13 +47,13 @@ class LLMSubprocess:
         if self._initialized:
             return
         
-        self._process: Optional[subprocess.Popen] = None
+        self._process: subprocess.Popen | None = None
         self._port = DEFAULT_PORT
         self._host = DEFAULT_HOST
-        self._model_path: Optional[str] = None
+        self._model_path: str | None = None
         self._n_gpu_layers: int = 0
         self._lock = threading.Lock()
-        self._health_thread: Optional[threading.Thread] = None
+        self._health_thread: threading.Thread | None = None
         self._running = False
         self._initialized = True
     
@@ -76,7 +75,7 @@ class LLMSubprocess:
             s.bind(('', 0))
             return s.getsockname()[1]
     
-    def start(self, port: Optional[int] = None) -> bool:
+    def start(self, port: int | None = None) -> bool:
         """
         Start the LLM server subprocess.
         
@@ -221,7 +220,7 @@ class LLMSubprocess:
         prompt: str,
         max_tokens: int = 256,
         temperature: float = 0.7,
-        stop: Optional[list] = None,
+        stop: list | None = None,
     ) -> str:
         """
         Generate a completion.

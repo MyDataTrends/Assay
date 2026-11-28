@@ -37,23 +37,22 @@ The combination of these two files is your ground truth. Where they conflict, AR
 
 ## Critical gotchas — read these before anything else
 
-**The "Start Analysis" import (P0-1):**
-`ui/dashboard.py` line 27 contains `from modeling.llm_dynamic_analyzer import dynamic_analyze as run_workflow`. This means the "Start Analysis" button calls a shallow RandomForest, not the documented pipeline. Every ticket that touches analysis routing must account for this.
+> The 2026-08 work plan is complete; the original gotchas in this section are
+> resolved. What follows are the **current** invariants.
 
-**The dead chatbot import (P0-6):**
-`orchestration/orchestrate_workflow.py` → `run_workflow()` Strategy 2 tries to import from `orchestration.orchestrator`, which imports the deleted `chatbot/` module. Do not call `orchestrate_workflow()` Strategy 2 or try to fix the chatbot import — remove Strategy 2 when you get to P0-6.
+**Working paths — do not break them:**
+- Analysis: `ui/dashboard.py` Start Analysis → `orchestration.orchestrate_workflow.run_workflow()` → WorkflowManager → descriptive-stats fallback. Feature importance is normalized into a top-level `result["feature_importance"]` dict.
+- Chat: `_chat_respond()` (dashboard.py) → confound recorder → keyword rung → `cascade_execute()` (chat_logic.py) → `CascadePlanner`, with provenance rendering, feedback buttons, and notebook export. Do not refactor these without a ticket that scopes it.
 
-**The working path — do not break it:**
-The only correctly wired end-to-end path is:
-`_chat_respond()` (dashboard.py) → `cascade_execute()` (chat_logic.py) → `CascadePlanner`
+**run_id is not a label:** `DataPreprocessor.run()` treats a non-None `run_id` as "re-run of a stored prior run" and tier-gates it. Never forward a fresh run id into `orchestrate_workflow()`.
 
-Do not refactor `cascade_execute()`, `_chat_respond()`, or the provenance rendering unless a specific ticket explicitly scopes it.
+**Settings are read at call time:** SHAP (`ENABLE_SHAP_EXPLANATIONS`), advanced models (`ASSAY_ADVANCED_MODELS`), and the No-LLM opt-out (`ASSAY_DISABLE_LLM`) are env vars read per run, set by the UI. Do not cache them at import time.
 
-**The plan_learner state:**
-`orchestration/plan_learner.py` writes to `intent_patterns` and `tool_weights` but neither is read back in the hot path. Do not assume learned patterns influence runtime behaviour until P1-3 is complete.
+**The test suite blocks paid LLM calls:** the repo-level `conftest.py` autouse fixture stubs `get_llm_completion`/`get_llm_chat` to `""` for every test. To exercise the real function against a fake provider, capture the function reference at module import time (see `tests/test_persona.py`).
 
-**Dead code in chat_logic.py:**
-`detect_intent()`, `should_use_cascade()`, `cascade_detect_intent()`, `generate_visualization_code()`, `safe_execute_viz()`, `fallback_visualization()` are never called. Do not call them, fix them, or extend them — they are removed in P0-5.
+**Learned routing is live:** `classify_intent_detailed()` consults learned intent patterns (`method="learned"`) and `CascadePlanner._apply_tool_weights()` can promote a step's fallback tool. Keep `evals/` deterministic — its `_NoOp` learner stub must keep covering any new learner calls in the hot path.
+
+**Retired v1 surfaces:** `legacy/dashboard_v1.py`, `ui/action_center.py`, `ui/nl_query.py`, and `legacy/unused/` are deleted (2026-08-22). `ui/agent_control.py` is live — it backs the standalone `ops_center.py` admin app and routes through `orchestration.orchestrate_workflow.run_workflow`. `legacy/Data_Intake/` is load-bearing for `cli.py`'s ingest command.
 
 ---
 

@@ -15,15 +15,14 @@ Flow:
 Requires: KAGGLE_USERNAME and KAGGLE_KEY environment variables
 (or ~/.kaggle/kaggle.json credential file)
 """
-import os
 import json
 import logging
+import os
 import re
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from collections import Counter
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -39,23 +38,23 @@ class SourceRanking:
     source_name: str
     frequency: int
     normalized_score: float = 0.0
-    example_datasets: List[str] = field(default_factory=list)
+    example_datasets: list[str] = field(default_factory=list)
 
 
 @dataclass
 class VerticalWeights:
     """Weights for a specific vertical/domain."""
     vertical: str
-    sources: List[SourceRanking]
+    sources: list[SourceRanking]
     total_datasets_analyzed: int
     last_updated: datetime
     
-    def get_preferred(self, top_n: int = 5) -> List[str]:
+    def get_preferred(self, top_n: int = 5) -> list[str]:
         """Get top N preferred sources."""
         sorted_sources = sorted(self.sources, key=lambda x: x.frequency, reverse=True)
         return [s.source_name for s in sorted_sources[:top_n]]
     
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         return {
             "vertical": self.vertical,
             "sources": [
@@ -200,10 +199,10 @@ class KaggleSourceAnalyzer:
     4. Cache results for efficiency
     """
     
-    def __init__(self, master_password: Optional[str] = None):
+    def __init__(self, master_password: str | None = None):
         self._kaggle_api = None
         self._master_password = master_password
-        self._weights_cache: Dict[str, VerticalWeights] = {}
+        self._weights_cache: dict[str, VerticalWeights] = {}
         self._load_cache()
     
     def set_master_password(self, password: str):
@@ -294,7 +293,7 @@ class KaggleSourceAnalyzer:
         """Load cached weights from disk."""
         if WEIGHTS_CACHE_FILE.exists():
             try:
-                with open(WEIGHTS_CACHE_FILE, "r") as f:
+                with open(WEIGHTS_CACHE_FILE) as f:
                     data = json.load(f)
                 
                 for vertical, weights_data in data.items():
@@ -340,7 +339,7 @@ class KaggleSourceAnalyzer:
         age = datetime.now() - weights.last_updated
         return age < timedelta(hours=CACHE_TTL_HOURS)
     
-    def _extract_sources(self, text: str) -> List[str]:
+    def _extract_sources(self, text: str) -> list[str]:
         """Extract known data sources from text using pattern matching."""
         sources = []
         text_lower = text.lower()
@@ -353,7 +352,7 @@ class KaggleSourceAnalyzer:
         
         return sources
     
-    def analyze_vertical(self, vertical: str, max_datasets: int = 100) -> Optional[VerticalWeights]:
+    def analyze_vertical(self, vertical: str, max_datasets: int = 100) -> VerticalWeights | None:
         """
         Analyze Kaggle datasets for a vertical to find popular sources.
         
@@ -383,7 +382,7 @@ class KaggleSourceAnalyzer:
         
         # Collect sources from datasets
         source_counter: Counter = Counter()
-        source_examples: Dict[str, List[str]] = {}
+        source_examples: dict[str, list[str]] = {}
         total_datasets = 0
         
         for tag in tags[:3]:  # Limit tags to avoid too many API calls
@@ -457,7 +456,7 @@ class KaggleSourceAnalyzer:
         
         return weights
     
-    def get_weights_for_vertical(self, vertical: str) -> Dict[str, float]:
+    def get_weights_for_vertical(self, vertical: str) -> dict[str, float]:
         """
         Get source weights for a vertical as a simple dict.
         
@@ -474,7 +473,7 @@ class KaggleSourceAnalyzer:
             for s in weights.sources
         }
     
-    def get_preferred_sources(self, vertical: str, top_n: int = 5) -> List[str]:
+    def get_preferred_sources(self, vertical: str, top_n: int = 5) -> list[str]:
         """Get top N preferred sources for a vertical."""
         weights = self.analyze_vertical(vertical)
         
@@ -483,7 +482,7 @@ class KaggleSourceAnalyzer:
         
         return weights.get_preferred(top_n)
     
-    def refresh_all_verticals(self) -> Dict[str, VerticalWeights]:
+    def refresh_all_verticals(self) -> dict[str, VerticalWeights]:
         """
         Refresh weights for all known verticals.
         
@@ -500,7 +499,7 @@ class KaggleSourceAnalyzer:
         
         return results
     
-    def export_for_discovery_agent(self) -> Dict[str, Dict]:
+    def export_for_discovery_agent(self) -> dict[str, dict]:
         """
         Export weights in format expected by APIDiscoveryAgent.VERTICAL_SOURCES.
         
@@ -533,7 +532,7 @@ class KaggleSourceAnalyzer:
 
 
 # Singleton instance
-_analyzer: Optional[KaggleSourceAnalyzer] = None
+_analyzer: KaggleSourceAnalyzer | None = None
 
 
 def get_kaggle_analyzer() -> KaggleSourceAnalyzer:
@@ -544,7 +543,7 @@ def get_kaggle_analyzer() -> KaggleSourceAnalyzer:
     return _analyzer
 
 
-def refresh_kaggle_weights() -> Dict[str, VerticalWeights]:
+def refresh_kaggle_weights() -> dict[str, VerticalWeights]:
     """
     Convenience function to refresh all Kaggle weights.
     
@@ -553,7 +552,7 @@ def refresh_kaggle_weights() -> Dict[str, VerticalWeights]:
     return get_kaggle_analyzer().refresh_all_verticals()
 
 
-def get_vertical_sources(vertical: str) -> List[str]:
+def get_vertical_sources(vertical: str) -> list[str]:
     """
     Get preferred data sources for a vertical.
     

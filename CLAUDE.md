@@ -51,15 +51,24 @@ All agents inherit from `BaseAgent` (`agents/base.py`). Communication is via art
 - **Security**: Use `utils.security.secure_join()` for all file paths. Restricted globals for `exec()`. Never send row-level PII to LLM — schema/metadata only.
 - **Config**: All settings in `config/__init__.py` via env vars with sensible defaults. Feature flags in `config/feature_flags.py`. Use `get_bool()`, `get_int()`, `get_env()`.
 - **Logging**: Use `utils.logging.get_logger(__name__)`. JSON structured logging. Redaction enabled by default.
-- **Testing**: pytest. Tests in `tests/` and some inline `test_*.py` files. Run: `pytest tests/ -v`. Conftest in `tests/conftest.py`.
+- **Testing**: pytest. Tests live in `tests/` **and** inline `test_*.py` files under
+  `Integration/`, `preprocessing/`, `modeling/`, `feedback/` — run bare `pytest` to get all
+  374; `pytest tests/` silently skips the inline ones. Conftest in `tests/conftest.py`;
+  the repo-level `conftest.py` stubs LLM calls so the suite never hits a paid API.
+- **Linting**: `ruff check .` — config is explicit in `pyproject.toml`. Baseline is 51
+  known findings: 18 `B905` (zip `strict=`, needs per-site review since it changes runtime
+  behavior on length mismatch) and ~33 formatting items with no autofix. Anything beyond
+  that is new debt.
 - **Error handling**: Three-strategy fallback pattern (LLM → deterministic → safe default). Use `config.feature_flags.diagnostic_raise()` instead of silent swallowing.
 
 ## File Layout Cheat Sheet
 
 ```
 agents/          — Agent implementations + memory + tools
+artifacts/       — Notebook builder (Distill stage; ADR-004)
 catalog/         — Public data source registry + semantic index
 config/          — All configuration, feature flags, model allowlist
+connectors/      — Persona-aware connector registry over public_data (Mine stage)
 Data_Intake/     — Ingestion from S3/API/local
 Integration/     — Semantic merge (auto-join logic)
 learning/        — Vector store, embeddings, cache
@@ -77,9 +86,9 @@ storage/         — Local + S3 backends, session DB
 tagging/         — Category management
 tests/           — Test suite (~60 test files)
 tools/           — Alignment drift monitor, dependency checker
-ui/              — Streamlit frontend. dashboard.py is canonical (v2 shell); chat_logic,
-                   nl_query, action_center, teach_logic, learning_progress, replay_failures
-                   are v1-only surfaces pending re-port (see Current State & Known Gaps)
+ui/              — Streamlit frontend. dashboard.py is canonical (v2 shell); agent_control
+                   backs the standalone ops_center.py admin app; teach_logic,
+                   learning_progress, replay_failures are unmounted panels pending re-port
 utils/           — Logging, security, metrics, safe pickle, usage tracker
 visualization/   — Smart chart selection + rendering
 ```
@@ -113,25 +122,32 @@ python -m catalog.public_data_sources rebuild
 python -m examples.full_demo
 ```
 
-## Current State & Known Gaps (2026-07)
+## Current State & Known Gaps (2026-08)
 
-- `ui/dashboard.py` is the promoted v2 page-based shell (commit `7e5e707`; the old
-  `ui/dashboard_v2.py` filename no longer exists). Its Chat page is a deterministic keyword
-  responder — it does **not** yet route through CascadePlanner. The retired v1
-  (`legacy/dashboard_v1.py`) contains the working reference wiring: chat via
-  `chat_logic.cascade_execute`, feedback buttons → InteractionLogger, Action Center
-  (`ui/nl_query.py` RAG code-gen), teach mode (VectorStore), learning-progress panel.
-  Keep v1 in `legacy/` until the port reaches parity.
-- Four parallel NL→analysis paths exist: CascadePlanner (the only one measured by `evals/`),
-  `modeling/llm_dynamic_analyzer.py` (v2 Analyze flow), `ui/nl_query.py` code-gen (unmounted),
-  and v2's keyword chat. Direction: consolidate on CascadePlanner and register the code-gen
-  paths as ToolRegistry tools — see `docs/planner_consolidation_plan.md`.
-- Several learning loops are half-wired (write side without read side, or vice versa):
-  tool weights, learned-pattern `fail_count`, `intent_patterns` table, ExampleStore,
-  interaction ratings, `role_corrections`. Full inventory and wiring plan in
+- The 2026-08 work plan (`WORKPLAN.md`) is fully executed: all P0 wiring bugs fixed,
+  P1 connections live, P2 foundations built (persona context, notebook export,
+  confound tags, connector registry, presentation builder). See `git log --grep="P0-\|P1-\|P2-"`.
+- **"Start Analysis" runs the real pipeline**: `ui/dashboard.py` →
+  `orchestration.orchestrate_workflow.run_workflow` → WorkflowManager (model sweep,
+  SHAP, enrichment), with analysis-type, diagnostics, enrichment, and SHAP/advanced-model
+  toggles honored per run. Descriptive-stats fallback remains the safety net.
+- **Chat page** routes: confound recorder → deterministic keyword rung → CascadePlanner
+  via `chat_logic.cascade_execute`, with glass-box provenance, feedback buttons,
+  persona inference, and notebook export. `legacy/dashboard_v1.py`, `ui/action_center.py`,
+  `ui/nl_query.py`, and `legacy/unused/` were retired 2026-08-22 (v1 chat/code-gen
+  superseded by the planner's `custom_python` tool; engine lives in
+  `orchestration/analysis_codegen.py`). `legacy/Data_Intake/` stays — `cli.py`'s
+  ingest command imports it.
+- `modeling/llm_dynamic_analyzer.py` is no longer imported by any UI surface; it
+  remains as a library (LLM codegen + fallback analyzer) pending final consolidation
+  per `docs/planner_consolidation_plan.md`.
+- **Learning loops closed** for: learned intent patterns (`method="learned"` in routing),
+  tool weights (fallback promotion in plan building), learned-pattern `fail_count`.
+  Still write-only: ExampleStore, interaction ratings, `role_corrections` — see
   `docs/planner_consolidation_plan.md`.
-- `orchestration/orchestrator.py` imports the `chatbot/` module deleted in commit `6967880`
-  — dead code pending removal.
+- **Persistence**: projects + artifacts under `local_data/projects/`
+  (`storage/project_store.py`); confound tags in `local_data/cascade_learning.db`
+  (`orchestration/confound_tags.py`).
 
 ## Current Priorities
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Any
 
 from config import REORDER_API
 from utils.net import request_with_retry
@@ -11,7 +11,7 @@ from utils.net import request_with_retry
 logger = logging.getLogger(__name__)
 
 
-def suggest_reorder(output: Dict[str, Any]) -> None:
+def suggest_reorder(output: dict[str, Any]) -> None:
     """Send a reorder suggestion using ``REORDER_API``.
 
     Parameters

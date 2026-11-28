@@ -1,6 +1,6 @@
-import sys
-import os
 import logging
+import os
+import sys
 
 # Add project root to path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
@@ -10,6 +10,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 from mcp_server.discovery_agent import APIDiscoveryAgent
+
 
 def test_discovery():
     agent = APIDiscoveryAgent()
@@ -44,7 +45,7 @@ def test_discovery():
     print("\n--- Test 3: Key Resolution (Census) ---")
     # Simulate an discovered API object
     from mcp_server.discovery_agent import DiscoveredAPI
-    census_api = DiscoveredAPI(name="US Census Bureau", description="Test", base_url="test", source="llm_knowledge")
+    DiscoveredAPI(name="US Census Bureau", description="Test", base_url="test", source="llm_knowledge")
     resolved_key = agent._resolve_api_key("US Census Bureau")
     
     if resolved_key:

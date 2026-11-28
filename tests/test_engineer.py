@@ -2,9 +2,10 @@
 Tests for the Engineer agent.
 """
 
-import pytest
 from pathlib import Path
 from unittest.mock import patch
+
+import pytest
 
 from agents.base import AgentConfig, Priority
 from agents.engineer import EngineerAgent
@@ -78,7 +79,7 @@ class TestEngineerAgent:
         """Test the maturity scoring schema."""
         scores = engineer._score_subsystems()
 
-        for name, info in scores.items():
+        for _name, info in scores.items():
             assert 1 <= info["score"] <= 4
             assert info["maturity"] in engineer.MATURITY_LEVELS.values()
             assert "reason" in info
@@ -86,7 +87,7 @@ class TestEngineerAgent:
 
     def test_gap_report_format(self, engineer):
         """Gap report contains expected markdown structure."""
-        result = engineer.run()
+        engineer.run()
         report = engineer.kb.read_doc("product/vision_gap_analysis.md")
 
         assert "| Subsystem |" in report

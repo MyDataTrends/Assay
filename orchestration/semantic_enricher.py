@@ -1,21 +1,21 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
+
 import pandas as pd
 
 from preprocessing.data_categorization import generate_tags, store_tags
-from tagging.category_manager import save_user_category, save_fine_grained_tags
-from preprocessing.llm_analyzer import score_dataset_similarity
-from preprocessing.metadata_parser import parse_metadata
 from preprocessing.data_cleaning import (
     clean_missing_values,
+    convert_to_datetime,
+    encode_categorical_columns,
     normalize_text_columns,
     remove_duplicates,
-    convert_to_datetime,
     remove_outliers,
-    encode_categorical_columns,
 )
+from preprocessing.llm_analyzer import score_dataset_similarity
+from preprocessing.metadata_parser import parse_metadata
+from tagging.category_manager import save_fine_grained_tags, save_user_category
 
 
 class SemanticEnricher:
@@ -24,8 +24,8 @@ class SemanticEnricher:
     def enrich(
         self,
         df: pd.DataFrame,
-        datalake_dfs: Optional[dict] = None,
-        category: Optional[str] = None,
+        datalake_dfs: dict | None = None,
+        category: str | None = None,
         file_name: str | None = None,
         user_id: str | None = None,
     ) -> pd.DataFrame:

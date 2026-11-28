@@ -9,13 +9,13 @@ process exits with status 1 unless ALLOW_DRIFT=1 is set in the environment.
 
 from __future__ import annotations
 
-from config import get_bool
 import sys
-import re
 from pathlib import Path
 
 import yaml
 from packaging.requirements import Requirement
+
+from config import get_bool
 
 
 def _parse_conda_spec(spec: str):

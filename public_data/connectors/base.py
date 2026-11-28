@@ -4,12 +4,13 @@ Base classes for data connectors.
 All connectors inherit from DataConnector and implement a common interface
 for discovering, fetching, and caching external data.
 """
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import List, Dict, Any, Optional, Set
 from datetime import datetime
+from typing import Any
+
 import pandas as pd
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +22,11 @@ class DataSeries:
     name: str                        # Human-readable name
     description: str                 # What the data represents
     frequency: str                   # "daily", "weekly", "monthly", "quarterly", "annual"
-    start_date: Optional[str] = None # Earliest available date
-    end_date: Optional[str] = None   # Latest available date
-    columns: List[str] = field(default_factory=list)  # Columns this adds
+    start_date: str | None = None # Earliest available date
+    end_date: str | None = None   # Latest available date
+    columns: list[str] = field(default_factory=list)  # Columns this adds
     category: str = "other"          # Category for grouping
-    match_roles: Set[str] = field(default_factory=set)  # Column roles this can match
+    match_roles: set[str] = field(default_factory=set)  # Column roles this can match
 
 
 @dataclass
@@ -38,10 +39,10 @@ class EnrichmentSuggestion:
     source: str                      # Data source name
     match_column: str                # User's column to match on
     match_type: str                  # Type of match (date, zip_code, state, etc.)
-    columns_added: List[str]         # Columns that will be added
+    columns_added: list[str]         # Columns that will be added
     category: str                    # Category (economic, demographics, etc.)
     confidence: float = 1.0          # How confident we are in this match (0-1)
-    preview_data: Optional[pd.DataFrame] = None  # Sample data for preview
+    preview_data: pd.DataFrame | None = None  # Sample data for preview
 
 
 class DataConnector(ABC):
@@ -59,20 +60,20 @@ class DataConnector(ABC):
     id: str = "base"                          # Unique connector ID
     name: str = "Base Connector"              # Human-readable name
     description: str = ""                     # What data this connector provides
-    supported_roles: Set[str] = set()         # Column roles this can enrich
+    supported_roles: set[str] = set()         # Column roles this can enrich
     rate_limit: int = 60                      # Requests per minute
     requires_api_key: bool = False            # Whether API key is needed
     api_key_env_var: str = ""                 # Environment variable for API key
     base_url: str = ""                        # API base URL
     
-    def __init__(self, api_key: Optional[str] = None):
+    def __init__(self, api_key: str | None = None):
         """Initialize connector with optional API key."""
         self._api_key = api_key
-        self._cache: Dict[str, Any] = {}
-        self._last_request_time: Optional[datetime] = None
+        self._cache: dict[str, Any] = {}
+        self._last_request_time: datetime | None = None
     
     @property
-    def api_key(self) -> Optional[str]:
+    def api_key(self) -> str | None:
         """Get API key from init or environment."""
         if self._api_key:
             return self._api_key
@@ -82,20 +83,19 @@ class DataConnector(ABC):
         return None
     
     @abstractmethod
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """
         Return list of available data series.
         
         This should return commonly used series, not necessarily all available data.
         """
-        pass
     
     @abstractmethod
     def fetch_data(
         self,
         series_id: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         **params
     ) -> pd.DataFrame:
         """
@@ -110,13 +110,12 @@ class DataConnector(ABC):
         Returns:
             DataFrame with the fetched data
         """
-        pass
     
     def suggest_enrichments(
         self,
-        column_meta: List[Any],
-        df: Optional[pd.DataFrame] = None
-    ) -> List[EnrichmentSuggestion]:
+        column_meta: list[Any],
+        df: pd.DataFrame | None = None
+    ) -> list[EnrichmentSuggestion]:
         """
         Suggest relevant data series based on user's columns.
         
@@ -166,7 +165,7 @@ class DataConnector(ABC):
         param_str = "_".join(f"{k}={v}" for k, v in sorted(params.items()))
         return f"{self.id}:{series_id}:{param_str}"
     
-    def _get_cached(self, key: str) -> Optional[pd.DataFrame]:
+    def _get_cached(self, key: str) -> pd.DataFrame | None:
         """Get cached data if available and not expired."""
         if key in self._cache:
             data, timestamp = self._cache[key]
@@ -183,8 +182,8 @@ class DataConnector(ABC):
     def fetch_with_cache(
         self,
         series_id: str,
-        start_date: Optional[str] = None,
-        end_date: Optional[str] = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
         **params
     ) -> pd.DataFrame:
         """

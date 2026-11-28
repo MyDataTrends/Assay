@@ -5,13 +5,13 @@ Provides OAuth 2.0 device code flow for secure file access without
 storing credentials.
 """
 
-import os
-import logging
 import json
+import logging
+import os
 import time
-from typing import Optional, List, Dict, Any
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Any
 
 import pandas as pd
 import requests
@@ -35,7 +35,7 @@ class OneDriveFile:
     size: int
     mime_type: str
     modified: datetime
-    download_url: Optional[str] = None
+    download_url: str | None = None
     
     @property
     def is_data_file(self) -> bool:
@@ -67,7 +67,7 @@ class OneDriveConnector(DataConnector):
         "offline_access"
     ]
     
-    def __init__(self, client_id: Optional[str] = None):
+    def __init__(self, client_id: str | None = None):
         """
         Initialize the OneDrive connector.
         
@@ -77,10 +77,10 @@ class OneDriveConnector(DataConnector):
         """
         super().__init__()
         self.client_id = client_id or os.getenv("ONEDRIVE_CLIENT_ID")
-        self.access_token: Optional[str] = None
-        self.refresh_token: Optional[str] = None
-        self.token_expires: Optional[datetime] = None
-        self._user_info: Optional[Dict] = None
+        self.access_token: str | None = None
+        self.refresh_token: str | None = None
+        self.token_expires: datetime | None = None
+        self._user_info: dict | None = None
         
         # Token storage path
         self._token_path = os.path.join(
@@ -91,7 +91,7 @@ class OneDriveConnector(DataConnector):
         """Load cached token if available and not expired."""
         try:
             if os.path.exists(self._token_path):
-                with open(self._token_path, 'r') as f:
+                with open(self._token_path) as f:
                     data = json.load(f)
                 
                 expires = datetime.fromisoformat(data['expires'])
@@ -147,7 +147,7 @@ class OneDriveConnector(DataConnector):
             logger.error(f"Token refresh failed: {e}")
         return False
     
-    def start_device_auth(self) -> Dict[str, str]:
+    def start_device_auth(self) -> dict[str, str]:
         """
         Start device code authentication flow.
         
@@ -244,13 +244,13 @@ class OneDriveConnector(DataConnector):
             return True
         return bool(self.access_token and self.token_expires and self.token_expires > datetime.now())
     
-    def _headers(self) -> Dict[str, str]:
+    def _headers(self) -> dict[str, str]:
         """Get authorization headers."""
         if not self.access_token:
             raise RuntimeError("Not authenticated. Call start_device_auth() first.")
         return {'Authorization': f'Bearer {self.access_token}'}
     
-    def get_user_info(self) -> Dict[str, Any]:
+    def get_user_info(self) -> dict[str, Any]:
         """Get current user information."""
         if self._user_info:
             return self._user_info
@@ -265,7 +265,7 @@ class OneDriveConnector(DataConnector):
         self, 
         folder: str = "root",
         filter_data: bool = True
-    ) -> List[OneDriveFile]:
+    ) -> list[OneDriveFile]:
         """
         List files in a OneDrive folder.
         
@@ -352,6 +352,6 @@ class OneDriveConnector(DataConnector):
             # Try CSV as fallback
             return pd.read_csv(io.BytesIO(content), **kwargs)
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return empty - OneDrive is file-based not series-based."""
         return []

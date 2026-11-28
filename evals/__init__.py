@@ -17,4 +17,4 @@ Reports are written to evals/results/ (gitignored).
 from evals.golden_queries import GOLDEN_QUERIES, GoldenQuery
 from evals.runner import EvalRunner
 
-__all__ = ["GOLDEN_QUERIES", "GoldenQuery", "EvalRunner"]
+__all__ = ["GOLDEN_QUERIES", "EvalRunner", "GoldenQuery"]

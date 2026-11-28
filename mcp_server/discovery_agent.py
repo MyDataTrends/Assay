@@ -10,12 +10,16 @@ This agent takes a natural language description of data needs and:
 This enables a completely hands-off experience where users just describe
 what data they want and the system figures out how to get it.
 """
+import logging
 import os
 import re
-import logging
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:
+    from mcp_server.api_registry import APIDefinition, APIEndpoint
+
 import requests
-from typing import Dict, Any, Optional, List, Tuple
-from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
 
@@ -26,13 +30,13 @@ class DiscoveredAPI:
     name: str
     description: str
     base_url: str
-    docs_url: Optional[str] = None
-    openapi_url: Optional[str] = None
+    docs_url: str | None = None
+    openapi_url: str | None = None
     auth_type: str = "unknown"
-    signup_url: Optional[str] = None
+    signup_url: str | None = None
     source: str = "registry"  # "registry", "web_search", "llm"
     confidence: float = 0.0
-    registry_id: Optional[str] = None  # Original ID from API registry (e.g. 'census')
+    registry_id: str | None = None  # Original ID from API registry (e.g. 'census')
 
 
 @dataclass
@@ -40,27 +44,27 @@ class AutoConnectResult:
     """Result of auto-connect flow."""
     success: bool
     api_name: str = ""
-    connector_code: Optional[str] = None
-    sample_data: Optional[Any] = None
-    error: Optional[str] = None
+    connector_code: str | None = None
+    sample_data: Any | None = None
+    error: str | None = None
     needs_auth: bool = False
-    auth_instructions: Optional[str] = None
-    signup_url: Optional[str] = None
+    auth_instructions: str | None = None
+    signup_url: str | None = None
 
 
 @dataclass
 class FetchResult:
     """Result from one_click_fetch with rich auth info for UI."""
     success: bool
-    data: Optional[Any] = None
+    data: Any | None = None
     status: str = ""
     # Auth info for guided UI
     needs_auth: bool = False
     api_name: str = ""
     api_id: str = ""
     auth_type: str = ""
-    signup_url: Optional[str] = None
-    auth_instructions: Optional[str] = None
+    signup_url: str | None = None
+    auth_instructions: str | None = None
 
 
 class WebSearcher:
@@ -93,7 +97,7 @@ class WebSearcher:
         "apilist": "https://apilist.fun/api/search?q={query}",
     }
     
-    def search_for_api_docs(self, api_name: str, base_url: str = "") -> Optional[str]:
+    def search_for_api_docs(self, api_name: str, base_url: str = "") -> str | None:
         """
         Try to find OpenAPI/Swagger documentation for an API.
         
@@ -141,7 +145,7 @@ class WebSearcher:
             pass
         return False
     
-    def search_public_apis(self, query: str) -> List[DiscoveredAPI]:
+    def search_public_apis(self, query: str) -> list[DiscoveredAPI]:
         """
         Search public API directories for matching APIs.
         
@@ -156,7 +160,7 @@ class WebSearcher:
         # Try publicapis.org
         try:
             response = requests.get(
-                f"https://api.publicapis.org/entries",
+                "https://api.publicapis.org/entries",
                 params={"title": query},
                 timeout=10
             )
@@ -176,7 +180,7 @@ class WebSearcher:
         
         return results
 
-    def ask_llm_for_api(self, query: str) -> List[DiscoveredAPI]:
+    def ask_llm_for_api(self, query: str) -> list[DiscoveredAPI]:
         """
         Ask LLM to identify the best official API for a query.
         """
@@ -387,7 +391,7 @@ class APIDiscoveryAgent:
             use_kaggle: If True, enable Kaggle integration (weights loaded lazily).
         """
         self.web_searcher = WebSearcher()
-        self._connector_cache: Dict[str, Any] = {}
+        self._connector_cache: dict[str, Any] = {}
         self._kaggle_analyzer = None
         self._vertical_sources = self.DEFAULT_VERTICAL_SOURCES.copy()
         self._use_kaggle = use_kaggle
@@ -398,7 +402,7 @@ class APIDiscoveryAgent:
         if self._kaggle_analyzer:
             self._kaggle_analyzer.clear_credentials()
 
-    def _load_kaggle_weights(self, master_password: Optional[str] = None):
+    def _load_kaggle_weights(self, master_password: str | None = None):
         """
         Load dynamic weights from Kaggle analyzer.
         
@@ -478,11 +482,11 @@ class APIDiscoveryAgent:
             return False
     
     @property
-    def vertical_sources(self) -> Dict[str, Dict]:
+    def vertical_sources(self) -> dict[str, dict]:
         """Get current vertical sources (Kaggle or defaults)."""
         return self._vertical_sources
     
-    def _detect_vertical(self, query: str) -> Optional[str]:
+    def _detect_vertical(self, query: str) -> str | None:
         """
         Detect the data vertical from query keywords using weighted scoring.
         
@@ -518,7 +522,7 @@ class APIDiscoveryAgent:
         # Require at least 1 point to match (any keyword)
         return best_match if best_score > 0 else None
     
-    def _apply_vertical_boost(self, apis: List[DiscoveredAPI], vertical: str) -> List[DiscoveredAPI]:
+    def _apply_vertical_boost(self, apis: list[DiscoveredAPI], vertical: str) -> list[DiscoveredAPI]:
         """
         Apply confidence boost to preferred sources for a vertical.
         
@@ -547,7 +551,7 @@ class APIDiscoveryAgent:
         
         return apis
     
-    def discover_api(self, user_query: str) -> List[DiscoveredAPI]:
+    def discover_api(self, user_query: str) -> list[DiscoveredAPI]:
         """
         Discover APIs matching user's data needs.
         
@@ -570,8 +574,8 @@ class APIDiscoveryAgent:
         # 1. Search registry first
         # 1. Search registry using Semantic Router (Embeddings + LLM Fallback)
         try:
-            from mcp_server.semantic_router import get_router
             from mcp_server.api_registry import get_api
+            from mcp_server.semantic_router import get_router
             
             router = get_router()
             # Search with LLM fallback enabled for low confidence matches
@@ -605,7 +609,7 @@ class APIDiscoveryAgent:
             logger.error(f"Semantic registry search failed: {e}")
             # Fallback to simple keyword search if semantic router fails
             try:
-                from mcp_server.api_registry import search_apis_by_query, get_api
+                from mcp_server.api_registry import get_api, search_apis_by_query
                 logger.info("Falling back to keyword search")
                 registry_matches = search_apis_by_query(user_query)
                 
@@ -651,13 +655,12 @@ class APIDiscoveryAgent:
         return results
     
     
-    def _resolve_api_key(self, api_name: str) -> Optional[str]:
+    def _resolve_api_key(self, api_name: str) -> str | None:
         """
         Attempt to resolve an API key from environment variables based on the API name.
         
         This checks the registry for known mappings first, then tries common patterns.
         """
-        import os
         from mcp_server.api_registry import API_REGISTRY
         
         # 1. Check Registry for exact or fuzzy match
@@ -709,7 +712,7 @@ class APIDiscoveryAgent:
     def auto_connect(
         self, 
         api: DiscoveredAPI,
-        api_key: Optional[str] = None
+        api_key: str | None = None
     ) -> AutoConnectResult:
         """
         Automatically generate a connector and attempt data fetch.
@@ -787,7 +790,7 @@ class APIDiscoveryAgent:
     def one_click_fetch(
         self,
         user_query: str,
-        api_key: Optional[str] = None
+        api_key: str | None = None
     ) -> FetchResult:
         """
         Complete one-click flow: describe data -> get data.
@@ -847,7 +850,7 @@ class APIDiscoveryAgent:
         self,
         api: 'DiscoveredAPI',
         user_query: str,
-        api_key: Optional[str] = None
+        api_key: str | None = None
     ) -> Optional['FetchResult']:
         """
         Autonomously fetch data from a registry API using LLM parameter mapping.
@@ -918,7 +921,7 @@ class APIDiscoveryAgent:
                     params[key] = value
         elif endpoint.example:
             # No LLM available — parse the example URL as fallback
-            logger.info(f"No LLM params, falling back to endpoint example")
+            logger.info("No LLM params, falling back to endpoint example")
             example = endpoint.example
             if "?" in example:
                 example_path, query_string = example.split("?", 1)
@@ -964,7 +967,6 @@ class APIDiscoveryAgent:
                     headers[header_name] = f"{header_prefix} {api_key}"
         
         # -- Resolve any remaining path placeholders with defaults ----------------
-        import re
         unresolved = re.findall(r'\{(\w+)\}', path)
         if unresolved:
             # Sensible defaults for common path parameters
@@ -989,6 +991,7 @@ class APIDiscoveryAgent:
             
             # -- Parse response into DataFrame ------------------------------------
             import pandas as pd
+
             from preprocessing.data_cleaning import find_table_data
             
             table_data = find_table_data(data)
@@ -1030,7 +1033,7 @@ class APIDiscoveryAgent:
         api_def: 'APIDefinition',
         endpoint: 'APIEndpoint',
         user_query: str
-    ) -> Optional[Dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """
         Use the LLM to map a user query to API endpoint parameters.
         
@@ -1095,7 +1098,7 @@ class APIDiscoveryAgent:
     def one_click_fetch_rich(
         self,
         user_query: str,
-        api_key: Optional[str] = None
+        api_key: str | None = None
     ) -> FetchResult:
         """
         Complete one-click flow with rich result for guided auth UI.
@@ -1170,10 +1173,10 @@ class APIDiscoveryAgent:
 
 
 # Singleton instance
-_agent: Optional[APIDiscoveryAgent] = None
+_agent: APIDiscoveryAgent | None = None
 
 
-def get_discovery_agent(master_password: Optional[str] = None) -> APIDiscoveryAgent:
+def get_discovery_agent(master_password: str | None = None) -> APIDiscoveryAgent:
     """
     Get the global API discovery agent.
     
@@ -1198,7 +1201,7 @@ def get_discovery_agent(master_password: Optional[str] = None) -> APIDiscoveryAg
     return _agent
 
 
-def discover_and_fetch(query: str, api_key: Optional[str] = None) -> Tuple[Optional[Any], str]:
+def discover_and_fetch(query: str, api_key: str | None = None) -> tuple[Any | None, str]:
     """
     Convenience function for one-click data fetching.
     

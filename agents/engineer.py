@@ -10,11 +10,11 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
-from agents.memory.operational import OperationalMemory
 from agents.memory.knowledge import KnowledgeBase
+from agents.memory.operational import OperationalMemory
 from utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -78,8 +78,8 @@ class EngineerAgent(BaseAgent):
             "test_pattern": None,
         },
         "nl_query": {
-            "key_file": "ui/nl_query.py",
-            "endgame": "RAG-augmented NL code gen with autocomplete and history recall",
+            "key_file": "orchestration/analysis_codegen.py",
+            "endgame": "RAG-augmented NL code gen via the planner's custom_python tool",
             "test_pattern": None,
         },
         "data_fabric": {
@@ -101,7 +101,7 @@ class EngineerAgent(BaseAgent):
         4: "best-in-class",
     }
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("engineer")
         self.kb = KnowledgeBase()
@@ -172,7 +172,7 @@ class EngineerAgent(BaseAgent):
         )
         return result
 
-    def _score_subsystems(self) -> Dict[str, Dict[str, Any]]:
+    def _score_subsystems(self) -> dict[str, dict[str, Any]]:
         """Score each subsystem using LLM-based maturity assessment."""
         scores = {}
         for name, info in self.SUBSYSTEMS.items():
@@ -245,9 +245,10 @@ JSON:
         ]
         
         try:
-            from llm_manager.llm_interface import get_llm_chat
             import json
             import re
+
+            from llm_manager.llm_interface import get_llm_chat
             
             # Use chat interface
             response = get_llm_chat(messages, max_tokens=600, temperature=0.2)
@@ -263,8 +264,8 @@ JSON:
                 if match:
                     try:
                         data = json.loads(match.group(0))
-                    except:
-                        raise ValueError("Found JSON-like block but failed to parse")
+                    except Exception:
+                        raise ValueError("Found JSON-like block but failed to parse") from None
                 else:
                     # 3. Regex fallback for key fields
                     score_match = re.search(r'"?score"?:\s*(\d)', response)
@@ -279,7 +280,7 @@ JSON:
                             "gap": gap_match.group(1) if gap_match else "Extracted via regex"
                         }
                     else:
-                         raise ValueError(f"No JSON found. Raw: {response[:100]}...")
+                         raise ValueError(f"No JSON found. Raw: {response[:100]}...") from None
             
             return {
                 "score": int(data.get("score", 1)),
@@ -297,7 +298,7 @@ JSON:
                 "gap": "Manual review required."
             }
 
-    def _find_top_gap(self, scores: Dict[str, Dict]) -> Dict[str, Any]:
+    def _find_top_gap(self, scores: dict[str, dict]) -> dict[str, Any]:
         """Find the subsystem with the largest gap from best-in-class."""
         gaps = []
         for name, info in scores.items():
@@ -321,7 +322,7 @@ JSON:
             "gap_score": 0,
         }
 
-    def _generate_gap_report(self, scores: Dict[str, Dict], top_gap: Dict) -> str:
+    def _generate_gap_report(self, scores: dict[str, dict], top_gap: dict) -> str:
         """Generate a markdown gap analysis report."""
         lines = [
             "# Vision Gap Analysis",

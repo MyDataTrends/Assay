@@ -5,11 +5,11 @@ This module allows an LLM to inspect data and generate custom preprocessing
 and analysis code on the fly, adapting to any data structure.
 """
 
-import pandas as pd
-import numpy as np
 import logging
-from typing import Any, Dict, Optional, Tuple
-from config.feature_flags import ENABLE_LOCAL_LLM
+from typing import Any
+
+import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -45,20 +45,20 @@ def _get_data_profile(df: pd.DataFrame) -> str:
         if dtype in ['int64', 'float64']:
             try:
                 profile.append(f"      range: [{df[col].min()}, {df[col].max()}]")
-            except:
+            except Exception:
                 pass
         elif dtype == 'object':
             # Check if it looks like dates
             try:
                 pd.to_datetime(non_null.head(5), format='mixed')
-                profile.append(f"      note: appears to be datetime strings")
-            except:
+                profile.append("      note: appears to be datetime strings")
+            except Exception:
                 pass
     
     return "\n".join(profile)
 
 
-def _get_preprocessing_prompt(df: pd.DataFrame, target_col: Optional[str] = None) -> str:
+def _get_preprocessing_prompt(df: pd.DataFrame, target_col: str | None = None) -> str:
     """Generate a prompt for the LLM to write preprocessing code."""
     profile = _get_data_profile(df)
     
@@ -77,12 +77,15 @@ REQUIREMENTS:
 5. Remove or transform any problematic values (inf, -inf, etc.)
 6. Return a clean DataFrame with only numeric columns
 
-Write a Python function called `preprocess_for_ml` that takes a DataFrame and returns:
+Write a Python function called `preprocess_for_ml` that takes a DataFrame and
+the target column name, and returns:
 - X: preprocessed features DataFrame (all numeric)
 - y: target Series (numeric)
 - feature_names: list of feature column names
 
 IMPORTANT:
+- The caller passes `target_col` (a column name string, or None for auto-detect);
+  when it is not None you MUST use that column as the target
 - Use only pandas, numpy, and sklearn (no other imports)
 - Handle ALL edge cases - the code must not fail
 - Wrap risky operations in try/except
@@ -90,13 +93,13 @@ IMPORTANT:
 
 Return ONLY the Python code, no explanations. Start with:
 ```python
-def preprocess_for_ml(df):
+def preprocess_for_ml(df, target_col=None):
 ```
 """
     return prompt
 
 
-def _get_analysis_prompt(df: pd.DataFrame, target_col: Optional[str] = None) -> str:
+def _get_analysis_prompt(df: pd.DataFrame, target_col: str | None = None) -> str:
     """Generate a prompt for the LLM to write analysis code."""
     profile = _get_data_profile(df)
     
@@ -113,7 +116,8 @@ REQUIREMENTS:
 3. Train an appropriate model
 4. Return results including predictions, metrics, and insights
 
-Write a Python function called `analyze_data` that takes a DataFrame and returns a dict with:
+Write a Python function called `analyze_data` that takes a DataFrame and the
+target column name, and returns a dict with:
 - 'analysis_type': str (regression/classification/clustering/time_series/descriptive)
 - 'model': the trained model
 - 'predictions': array of predictions
@@ -122,6 +126,8 @@ Write a Python function called `analyze_data` that takes a DataFrame and returns
 - 'feature_importance': dict mapping feature names to importance scores (if available)
 
 IMPORTANT:
+- The caller passes `target_col` (a column name string, or None for auto-detect);
+  when it is not None you MUST use that column as the target
 - Use only pandas, numpy, sklearn, and scipy
 - Handle ALL edge cases with try/except
 - If modeling fails, fall back to descriptive statistics
@@ -129,60 +135,30 @@ IMPORTANT:
 
 Return ONLY the Python code. Start with:
 ```python
-def analyze_data(df):
+def analyze_data(df, target_col=None):
 ```
 """
     return prompt
 
 
-def _call_llm(prompt: str) -> Optional[str]:
-    """Call the LLM to generate code."""
-    if not ENABLE_LOCAL_LLM:
-        logger.info("LLM disabled, using fallback")
+def _call_llm(prompt: str) -> str | None:
+    """Call the active LLM (via the LLM Manager) to generate code.
+
+    Returns None when no LLM is available or the call produces nothing, so
+    callers fall through to the deterministic fallback path.
+    """
+    try:
+        from llm_manager.llm_interface import get_llm_completion, is_llm_available
+
+        if not is_llm_available():
+            logger.info("No LLM available, using fallback")
+            return None
+
+        response = get_llm_completion(prompt, max_tokens=2000, temperature=0.2)
+        return response or None
+    except Exception as e:
+        logger.warning(f"LLM call failed: {e}")
         return None
-    
-    # Try multiple LLM backends
-    
-    # Strategy 1: Try the existing llm_completion
-    try:
-        from preprocessing.llm_preprocessor import llm_completion
-        response = llm_completion(prompt, max_tokens=2000)
-        
-        if response and "LLM unavailable" not in response and "LLM error" not in response:
-            return response
-    except Exception as e:
-        logger.debug(f"llm_completion failed: {e}")
-    
-    # Strategy 2: Try transformers pipeline (simpler, more likely to work)
-    try:
-        from transformers import pipeline
-        import torch
-        
-        # Use a small code-generation model
-        generator = pipeline(
-            "text-generation",
-            model="Salesforce/codegen-350M-mono",  # Small code model
-            device="cuda" if torch.cuda.is_available() else "cpu",
-            torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
-        )
-        
-        result = generator(
-            prompt,
-            max_new_tokens=500,
-            do_sample=True,
-            temperature=0.7,
-            pad_token_id=generator.tokenizer.eos_token_id,
-        )
-        
-        if result and len(result) > 0:
-            return result[0]["generated_text"]
-    except Exception as e:
-        logger.debug(f"Transformers pipeline failed: {e}")
-    
-    # Strategy 3: For now, return None and use fallback
-    # In production, you could add OpenAI API, Anthropic, etc.
-    logger.info("No LLM backend available, using fallback preprocessing")
-    return None
 
 
 def _extract_code(response: str) -> str:
@@ -211,7 +187,7 @@ def _extract_code(response: str) -> str:
     return response.strip()
 
 
-def _validate_code_ast(code: str) -> Tuple[bool, str]:
+def _validate_code_ast(code: str) -> tuple[bool, str]:
     """
     Validate generated code using AST analysis to block dangerous operations.
     
@@ -272,7 +248,9 @@ def _validate_code_ast(code: str) -> Tuple[bool, str]:
     return True, "Code passed validation"
 
 
-def _execute_generated_code(code: str, df: pd.DataFrame, func_name: str) -> Any:
+def _execute_generated_code(
+    code: str, df: pd.DataFrame, func_name: str, target_col: str | None = None
+) -> Any:
     """
     Execute LLM-generated code with security safeguards.
     
@@ -322,12 +300,12 @@ def _execute_generated_code(code: str, df: pd.DataFrame, func_name: str) -> Any:
     
     # Step 4: Add whitelisted sklearn imports
     try:
-        from sklearn.preprocessing import LabelEncoder, StandardScaler, OneHotEncoder
-        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-        from sklearn.linear_model import LogisticRegression, LinearRegression, Ridge
         from sklearn.cluster import KMeans
-        from sklearn.metrics import accuracy_score, r2_score, mean_squared_error, mean_absolute_error
+        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+        from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+        from sklearn.metrics import accuracy_score, mean_absolute_error, mean_squared_error, r2_score
         from sklearn.model_selection import train_test_split
+        from sklearn.preprocessing import LabelEncoder, OneHotEncoder, StandardScaler
         
         safe_globals.update({
             'LabelEncoder': LabelEncoder,
@@ -360,8 +338,17 @@ def _execute_generated_code(code: str, df: pd.DataFrame, func_name: str) -> Any:
             logger.error(f"Function {func_name} not found in generated code")
             return None
         
-        # Call the function with a copy of the DataFrame
-        result = func(df.copy())
+        # Call the function with a copy of the DataFrame and the user's target
+        # column. Fall back to the single-argument form when the generated code
+        # ignored the target_col instruction in the prompt.
+        try:
+            result = func(df.copy(), target_col)
+        except TypeError:
+            logger.warning(
+                "Generated %s() does not accept target_col; calling without it",
+                func_name,
+            )
+            result = func(df.copy())
         logger.info(f"LLM code execution succeeded (hash: {code_hash:08x})")
         return result
         
@@ -373,7 +360,7 @@ def _execute_generated_code(code: str, df: pd.DataFrame, func_name: str) -> Any:
 
 
 
-def llm_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[pd.DataFrame, pd.Series, list]:
+def llm_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tuple[pd.DataFrame, pd.Series, list]:
     """
     Use LLM to dynamically generate preprocessing code for the data.
     
@@ -386,7 +373,7 @@ def llm_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[
     
     if code:
         logger.info("Attempting LLM-generated preprocessing")
-        result = _execute_generated_code(code, df, "preprocess_for_ml")
+        result = _execute_generated_code(code, df, "preprocess_for_ml", target_col)
         if result is not None:
             try:
                 X, y, feature_names = result
@@ -401,7 +388,7 @@ def llm_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[
     return _fallback_preprocess(df, target_col)
 
 
-def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> Tuple[pd.DataFrame, pd.Series, list]:
+def _fallback_preprocess(df: pd.DataFrame, target_col: str | None = None) -> tuple[pd.DataFrame, pd.Series, list]:
     """Standard fallback preprocessing when LLM is unavailable."""
     df = df.copy()
     
@@ -429,7 +416,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> 
         if X[col].dtype == 'datetime64[ns]':
             try:
                 X[col] = X[col].astype('int64') // 10**9
-            except:
+            except Exception:
                 X = X.drop(columns=[col])
                 continue
         
@@ -441,7 +428,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> 
                 if dt.notna().sum() > len(X) * 0.5:  # More than 50% valid dates
                     X[col] = dt.astype('int64') // 10**9
                     continue
-            except:
+            except Exception:
                 pass
             
             # Try numeric conversion
@@ -450,13 +437,13 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> 
                 if X[col].notna().sum() > len(X) * 0.5:
                     X[col] = X[col].fillna(0)
                     continue
-            except:
+            except Exception:
                 pass
             
             # Fall back to label encoding
             try:
                 X[col] = pd.factorize(X[col])[0]
-            except:
+            except Exception:
                 X = X.drop(columns=[col])
                 continue
     
@@ -466,7 +453,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> 
             y = pd.to_numeric(y, errors='coerce')
             if y.isna().sum() > len(y) * 0.5:
                 y = pd.Series(pd.factorize(df[target_col])[0])
-        except:
+        except Exception:
             y = pd.Series(pd.factorize(y)[0])
     
     # Clean up
@@ -480,7 +467,7 @@ def _fallback_preprocess(df: pd.DataFrame, target_col: Optional[str] = None) -> 
     return X, y, list(X.columns)
 
 
-def llm_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
+def llm_analyze(df: pd.DataFrame, target_col: str | None = None) -> dict[str, Any]:
     """
     Use LLM to dynamically generate and execute analysis code.
     
@@ -493,7 +480,7 @@ def llm_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str,
     
     if code:
         logger.info("Attempting LLM-generated analysis")
-        result = _execute_generated_code(code, df, "analyze_data")
+        result = _execute_generated_code(code, df, "analyze_data", target_col)
         if result is not None and isinstance(result, dict):
             logger.info("LLM analysis succeeded")
             return result
@@ -503,10 +490,10 @@ def llm_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str,
     return _fallback_analyze(df, target_col)
 
 
-def _fallback_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
+def _fallback_analyze(df: pd.DataFrame, target_col: str | None = None) -> dict[str, Any]:
     """Standard fallback analysis when LLM is unavailable."""
     from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-    from sklearn.metrics import accuracy_score, r2_score, mean_absolute_error
+    from sklearn.metrics import accuracy_score, mean_absolute_error, r2_score
     
     result = {
         'analysis_type': 'descriptive',
@@ -562,14 +549,14 @@ def _fallback_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dic
         
     except Exception as e:
         logger.error(f"Fallback analysis failed: {e}")
-        result['insights'].append(f"Analysis error: {str(e)}")
+        result['insights'].append(f"Analysis error: {e!s}")
         result['metrics'] = df.describe().to_dict() if len(df) > 0 else {}
     
     return result
 
 
 # Convenience function for the workflow
-def dynamic_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[str, Any]:
+def dynamic_analyze(df: pd.DataFrame, target_col: str | None = None) -> dict[str, Any]:
     """
     Main entry point for LLM-powered dynamic analysis.
     
@@ -585,6 +572,6 @@ def dynamic_analyze(df: pd.DataFrame, target_col: Optional[str] = None) -> Dict[
             'model': None,
             'predictions': None,
             'metrics': {},
-            'insights': [f"Analysis failed: {str(e)}"],
+            'insights': [f"Analysis failed: {e!s}"],
             'feature_importance': {},
         }

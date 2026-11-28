@@ -2,6 +2,7 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
+
 from utils.security import secure_join
 
 
@@ -19,7 +20,7 @@ def store_rating(rating: int, file_path: str = "feedback/ratings.json") -> None:
     safe_path = secure_join(dest_dir, Path(file_path).name)
     os.makedirs(dest_dir, exist_ok=True)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         data = []
@@ -46,7 +47,7 @@ def get_average_rating(file_path: str = "feedback/ratings.json") -> float:
     dest_dir = Path(file_path).parent
     safe_path = secure_join(dest_dir, Path(file_path).name)
     try:
-        with open(safe_path, "r", encoding="utf-8") as f:
+        with open(safe_path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
         return 0.0

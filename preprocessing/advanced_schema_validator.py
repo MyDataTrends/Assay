@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Literal, Dict, List, Any
+from typing import Any, Literal
 
 import pandas as pd
 
@@ -104,11 +104,11 @@ def _validate_categories(value: Any, valid: set[str]) -> bool:
 
 def validate_schema(
     df: pd.DataFrame,
-    expected_schema: Dict[str, Literal["int", "float", "str", "bool", "category"]],
-    valid_categories: Optional[Dict[str, set[str]]] = None,
+    expected_schema: dict[str, Literal["int", "float", "str", "bool", "category"]],
+    valid_categories: dict[str, set[str]] | None = None,
     quarantine_invalid: bool = False,
     coerce: bool = False,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Validate ``df`` against an expected schema.
 
     Parameters
@@ -125,8 +125,8 @@ def validate_schema(
         Attempt safe conversion of values to the expected type.
     """
 
-    report: Dict[str, List[int]] = {}
-    mismatch_counts: Dict[str, int] = {}
+    report: dict[str, list[int]] = {}
+    mismatch_counts: dict[str, int] = {}
     invalid_rows: set[int] = set()
     corrected = df.copy(deep=False)
 

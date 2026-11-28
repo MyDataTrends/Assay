@@ -1,31 +1,32 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import pandas as pd
 from sklearn.metrics import mean_absolute_error
 
-from utils.metrics import REQUESTS
-from utils.user_profile import get_user_tier
-from utils.usage_tracker import increment_request, usage_info
-from storage.get_backend import backend
-from storage.local_backend import parse_file, load_run_metadata
+from preprocessing.advanced_schema_validator import validate_schema
+from preprocessing.context_missing_finder import find_contextual_missingness
 from preprocessing.data_cleaning import (
     clean_missing_values,
+    convert_to_datetime,
+    encode_categorical_columns,
     normalize_text_columns,
     remove_duplicates,
-    convert_to_datetime,
     remove_outliers,
-    encode_categorical_columns,
 )
 from preprocessing.metadata_parser import parse_metadata
 from preprocessing.misaligned_row_detector import detect_misaligned_rows
-from preprocessing.advanced_schema_validator import validate_schema
-from preprocessing.context_missing_finder import find_contextual_missingness
-from scripts.imputation_confidence import score_imputations
 from scripts.alignment_drift_monitor import generate_historical_stats, monitor_alignment_drift
+from scripts.imputation_confidence import score_imputations
+from storage.get_backend import backend
+from storage.local_backend import load_run_metadata, parse_file
+from utils.metrics import REQUESTS
+from utils.usage_tracker import increment_request, usage_info
+from utils.user_profile import get_user_tier
 
 
 class DataPreprocessor:
@@ -36,11 +37,11 @@ class DataPreprocessor:
         data: pd.DataFrame,
         *,
         check_misalignment: bool = False,
-        misalignment_schema: Optional[dict[str, type]] = None,
+        misalignment_schema: dict[str, type] | None = None,
         check_context_missing: bool = False,
         score_imputations_flag: bool = False,
         monitor_drift: bool = False,
-        baseline_stats: Optional[dict[str, Any]] = None,
+        baseline_stats: dict[str, Any] | None = None,
         return_diagnostics: bool = False,
     ) -> pd.DataFrame | tuple[pd.DataFrame, dict]:
         """Clean ``data`` with optional diagnostic steps."""
@@ -82,10 +83,10 @@ class DataPreprocessor:
                     # Fallback: try label encoding or just drop
                     try:
                         data[column] = pd.factorize(data[column])[0]
-                    except:
+                    except Exception:
                         try:
                             data = data.drop(columns=[column])
-                        except:
+                        except Exception:
                             pass
             
             # Try datetime conversion
@@ -100,10 +101,10 @@ class DataPreprocessor:
                         # Convert to numeric for modeling
                         if data[column].dtype == 'datetime64[ns]':
                             data[column] = data[column].astype('int64') // 10**9  # Unix timestamp
-                    except:
+                    except Exception:
                         try:
                             data = data.drop(columns=[column])
-                        except:
+                        except Exception:
                             pass
             
             # Try outlier removal for numeric columns
@@ -116,7 +117,7 @@ class DataPreprocessor:
                     try:
                         q1, q99 = data[column].quantile([0.01, 0.99])
                         data[column] = data[column].clip(q1, q99)
-                    except:
+                    except Exception:
                         pass
         
         # Convert any remaining datetime columns to numeric
@@ -124,10 +125,10 @@ class DataPreprocessor:
             if data[col].dtype == 'datetime64[ns]':
                 try:
                     data[col] = data[col].astype('int64') // 10**9
-                except:
+                except Exception:
                     try:
                         data = data.drop(columns=[col])
-                    except:
+                    except Exception:
                         pass
             # Handle Timestamp objects
             elif data[col].dtype == 'object':
@@ -136,7 +137,7 @@ class DataPreprocessor:
                     sample = data[col].dropna().iloc[0] if len(data[col].dropna()) > 0 else None
                     if sample is not None and hasattr(sample, 'timestamp'):
                         data[col] = pd.to_datetime(data[col], errors='coerce').astype('int64') // 10**9
-                except:
+                except Exception:
                     pass
 
         # Clean missing values with fallback strategies
@@ -151,7 +152,7 @@ class DataPreprocessor:
                         data[col] = data[col].fillna(0)
                     else:
                         data[col] = data[col].fillna('')
-            except:
+            except Exception:
                 pass
 
         if score_imputations_flag:
@@ -165,7 +166,7 @@ class DataPreprocessor:
                     diagnostics["imputation_confidence"] = score_imputations(
                         data,
                         aligned_mask,
-                        {c: "fill" for c in data.columns},
+                        dict.fromkeys(data.columns, "fill"),
                         df_original=original_df,
                     )
                 else:
@@ -195,8 +196,8 @@ class DataPreprocessor:
     def validate(
         self,
         data: pd.DataFrame,
-        expected_schema: Optional[dict[str, str]] = None,
-        valid_categories: Optional[dict[str, set[str]]] = None,
+        expected_schema: dict[str, str] | None = None,
+        valid_categories: dict[str, set[str]] | None = None,
     ) -> None:
         if not isinstance(data, pd.DataFrame):
             raise ValueError("Input data must be a pandas DataFrame")
@@ -233,7 +234,7 @@ class DataPreprocessor:
         self,
         user_id: str,
         file_name: str,
-        run_id: Optional[str] = None,
+        run_id: str | None = None,
     ) -> tuple[pd.DataFrame, Path]:
         if run_id:
             stored = load_run_metadata(run_id)
@@ -247,9 +248,9 @@ class DataPreprocessor:
         self,
         user_id: str,
         file_name: str,
-        target_column: Optional[str],
-        run_id: Optional[str],
-    ) -> tuple[Optional[pd.DataFrame], Optional[str], Optional[dict], Path]:
+        target_column: str | None,
+        run_id: str | None,
+    ) -> tuple[pd.DataFrame | None, str | None, dict | None, Path]:
         REQUESTS.inc()
         tier = get_user_tier(user_id)
         if tier == "free" and run_id:
@@ -257,11 +258,24 @@ class DataPreprocessor:
             return None, None, {"error": "Feature not available for free-tier users"}, Path()
 
         info = usage_info(user_id)
-        from config import MAX_REQUESTS_FREE, MAX_GB_FREE
-        if info.get("requests", 0) >= MAX_REQUESTS_FREE or info.get("bytes", 0) >= MAX_GB_FREE * 1024 * 1024 * 1024:
-            increment_request(user_id, 0)
-            logging.warning("User %s exceeded free tier limits", user_id)
-            return None, None, {"error": "Free tier limit exceeded"}, Path()
+        from config import MAX_GB_FREE, MAX_REQUESTS_FREE
+        over_quota = (
+            info.get("requests", 0) >= MAX_REQUESTS_FREE
+            or info.get("bytes", 0) >= MAX_GB_FREE * 1024 * 1024 * 1024
+        )
+        if over_quota:
+            # Honor the same local-dev escape hatch as utils.usage_tracker.
+            # check_quota: without it a local-first install hard-locks after
+            # MAX_REQUESTS_FREE analyses with no way to reset from the UI.
+            if os.getenv("LOCAL_DEV_LENIENT", "1") == "1":
+                logging.warning(
+                    "User %s over free-tier limits; allowed by LOCAL_DEV_LENIENT",
+                    user_id,
+                )
+            else:
+                increment_request(user_id, 0)
+                logging.warning("User %s exceeded free tier limits", user_id)
+                return None, None, {"error": "Free tier limit exceeded"}, Path()
 
         if run_id:
             stored = load_run_metadata(run_id)
@@ -282,8 +296,8 @@ class DataPreprocessor:
         if run_id:
             stored = load_run_metadata(run_id)
             if stored and stored.get("model_path"):
-                from modeling.model_training import load_model
                 from modeling.model_selector import evaluate_model
+                from modeling.model_training import load_model
                 from utils.safe_pickle import safe_load
                 
                 if target_column is None:
@@ -311,7 +325,7 @@ class DataPreprocessor:
                 mae_val = mean_absolute_error(data[target_column], preds)
                 em = evaluate_model(model, data.drop(columns=[target_column]), data[target_column])
                 em["mae"] = mae_val
-                from output.output_formatter import format_output, format_analysis
+                from output.output_formatter import format_analysis, format_output
                 from preprocessing.llm_summarizer import generate_summary
                 result = {
                     "output": format_output(preds),

@@ -5,14 +5,12 @@ Provides OAuth 2.0 authentication for secure access to Google Sheets
 without storing credentials.
 """
 
-import os
-import logging
 import json
-import time
-from typing import Optional, List, Dict, Any
+import logging
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import requests
@@ -34,8 +32,8 @@ class GoogleSheet:
     """Represents a Google Sheet."""
     id: str
     name: str
-    modified: Optional[datetime] = None
-    owner: Optional[str] = None
+    modified: datetime | None = None
+    owner: str | None = None
     
     @property
     def url(self) -> str:
@@ -61,8 +59,8 @@ class GoogleSheetsConnector(DataConnector):
     
     def __init__(
         self, 
-        client_id: Optional[str] = None,
-        client_secret: Optional[str] = None
+        client_id: str | None = None,
+        client_secret: str | None = None
     ):
         """
         Initialize Google Sheets connector.
@@ -74,9 +72,9 @@ class GoogleSheetsConnector(DataConnector):
         super().__init__()
         self.client_id = client_id or os.getenv("GOOGLE_CLIENT_ID")
         self.client_secret = client_secret or os.getenv("GOOGLE_CLIENT_SECRET")
-        self.access_token: Optional[str] = None
-        self.refresh_token: Optional[str] = None
-        self.token_expires: Optional[datetime] = None
+        self.access_token: str | None = None
+        self.refresh_token: str | None = None
+        self.token_expires: datetime | None = None
         
         # Token storage
         self._token_path = os.path.join(
@@ -87,7 +85,7 @@ class GoogleSheetsConnector(DataConnector):
         """Load cached token if available."""
         try:
             if os.path.exists(self._token_path):
-                with open(self._token_path, 'r') as f:
+                with open(self._token_path) as f:
                     data = json.load(f)
                 
                 expires = datetime.fromisoformat(data['expires'])
@@ -214,13 +212,13 @@ class GoogleSheetsConnector(DataConnector):
             return True
         return bool(self.access_token and self.token_expires and self.token_expires > datetime.now())
     
-    def _headers(self) -> Dict[str, str]:
+    def _headers(self) -> dict[str, str]:
         """Get authorization headers."""
         if not self.access_token:
             raise RuntimeError("Not authenticated.")
         return {'Authorization': f'Bearer {self.access_token}'}
     
-    def list_sheets(self, limit: int = 50) -> List[GoogleSheet]:
+    def list_sheets(self, limit: int = 50) -> list[GoogleSheet]:
         """
         List Google Sheets accessible to the user.
         
@@ -252,7 +250,7 @@ class GoogleSheetsConnector(DataConnector):
         
         return sheets
     
-    def get_sheet_metadata(self, spreadsheet_id: str) -> Dict[str, Any]:
+    def get_sheet_metadata(self, spreadsheet_id: str) -> dict[str, Any]:
         """Get metadata about a spreadsheet including sheet names."""
         url = f"{SHEETS_API}/{spreadsheet_id}"
         resp = requests.get(url, headers=self._headers(), params={'fields': 'sheets.properties'})
@@ -268,8 +266,8 @@ class GoogleSheetsConnector(DataConnector):
     def fetch_data(
         self,
         spreadsheet_id: str,
-        sheet_name: Optional[str] = None,
-        range_notation: Optional[str] = None
+        sheet_name: str | None = None,
+        range_notation: str | None = None
     ) -> pd.DataFrame:
         """
         Fetch data from a Google Sheet.
@@ -350,6 +348,6 @@ class GoogleSheetsConnector(DataConnector):
         
         raise ValueError(f"Could not extract spreadsheet ID from: {url_or_id}")
     
-    def get_available_series(self) -> List[DataSeries]:
+    def get_available_series(self) -> list[DataSeries]:
         """Return empty - Sheets is file-based not series-based."""
         return []

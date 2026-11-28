@@ -1,16 +1,12 @@
-from config.feature_flags import ENABLE_HEAVY_EXPLANATIONS, ENABLE_SHAP_EXPLANATIONS
-from preprocessing.llm_preprocessor import preprocess_data_with_llm
-from preprocessing.llm_analyzer import analyze_dataset, score_dataset_similarity
+import pandas as pd
+
+from config import get_bool
+from modeling.model_selector import select_best_model
 from preprocessing.data_cleaning import (
     clean_missing_values,
-    normalize_text_columns,
-    convert_to_datetime,
-    remove_outliers,
-    encode_categorical_columns,
-    fuzzy_match_columns,
 )
-from modeling.model_selector import select_best_model
-import pandas as pd
+from preprocessing.llm_analyzer import analyze_dataset, score_dataset_similarity
+from preprocessing.llm_preprocessor import preprocess_data_with_llm
 
 
 def get_model_explanations(model, X):
@@ -29,12 +25,14 @@ def get_model_explanations(model, X):
         except Exception:  # pragma: no cover
             explanations["coefficients"] = list(coef)
 
-    if not ENABLE_HEAVY_EXPLANATIONS:
+    # Flags are read at call time (not import time) so the settings page can
+    # toggle them for the next run without a process restart.
+    if not get_bool("ENABLE_HEAVY_EXPLANATIONS", True):
         explanations["explanations_disabled"] = True
         return explanations
 
     # SHAP explanations - controlled by separate flag for granular control
-    if not ENABLE_SHAP_EXPLANATIONS:
+    if not get_bool("ENABLE_SHAP_EXPLANATIONS", True):
         return explanations
 
     try:  # optional dependency
@@ -65,10 +63,64 @@ def get_model_explanations(model, X):
     return explanations
 
 
+class TextModel:
+    """Picklable wrapper around the trained estimator.
+
+    Must live at module level: OutputGenerator persists the trained model via
+    pickle, which cannot serialize classes defined inside a function.
+    """
+
+    def __init__(self, model):
+        self.model = model
+        self.training_warnings = None
+        self.feature_names: list | None = None
+
+    def _align(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Reshape an incoming frame to match what the model was trained on.
+
+        train_model fits on a numeric, NaN-free matrix, but callers hand
+        predict() the raw frame. Without this the two disagree, and whether it
+        breaks depends on the estimator: LightGBM tolerates NaN, Ridge raises.
+        """
+        out = df.copy()
+        for col in out.columns:
+            if out[col].dtype == "datetime64[ns]":
+                out[col] = out[col].astype("int64") // 10**9
+            elif not pd.api.types.is_numeric_dtype(out[col]):
+                coerced = pd.to_numeric(out[col], errors="coerce")
+                # Mostly-unconvertible columns were label-encoded at fit time
+                out[col] = coerced if coerced.notna().any() else pd.factorize(out[col])[0]
+        if self.feature_names is not None:
+            out = out.reindex(columns=self.feature_names)
+        import numpy as np
+        return out.replace([np.inf, -np.inf], np.nan).fillna(0)
+
+    def _transform(self, texts):
+        if not isinstance(texts, list):
+            texts = [texts]
+        df = pd.DataFrame({"text_column": texts})
+        try:
+            df["text_column"] = (
+                df["text_column"].astype(str).str.extract(r"(\d+)").astype(float).fillna(0).astype(int)
+            )
+        except Exception:
+            df["text_column"] = 0
+        return df
+
+    def predict(self, X):
+        # Standard pipeline usage: align raw frames to the training matrix
+        if isinstance(X, pd.DataFrame):
+            return self.model.predict(self._align(X))
+        # Otherwise, support simple text inputs for convenience
+        df = self._transform(X)
+        return self.model.predict(df)
+
+
 def train_model(X, y, datalake_dfs):
     """Train a model with resilient preprocessing - tries multiple strategies on failure."""
-    import numpy as np
     import logging
+
+    import numpy as np
     
     if not isinstance(X, pd.DataFrame):
         X = pd.DataFrame({"text_column": list(X)})
@@ -110,7 +162,7 @@ def train_model(X, y, datalake_dfs):
                     X_processed[col] = X_processed[col].fillna(0)
                 else:
                     X_processed[col] = X_processed[col].fillna('')
-            except:
+            except Exception:
                 pass
     
     # Ensure all columns are numeric for modeling
@@ -120,7 +172,7 @@ def train_model(X, y, datalake_dfs):
         if X_processed[col].dtype == 'datetime64[ns]':
             try:
                 X_processed[col] = X_processed[col].astype('int64') // 10**9
-            except:
+            except Exception:
                 cols_to_drop.append(col)
         # Handle object columns
         elif X_processed[col].dtype == 'object':
@@ -128,17 +180,17 @@ def train_model(X, y, datalake_dfs):
                 # Try numeric conversion first
                 X_processed[col] = pd.to_numeric(X_processed[col], errors='coerce')
                 X_processed[col] = X_processed[col].fillna(0)
-            except:
+            except Exception:
                 try:
                     # Try label encoding
                     X_processed[col] = pd.factorize(X_processed[col])[0]
-                except:
+                except Exception:
                     cols_to_drop.append(col)
         # Handle any remaining non-numeric types
         elif not np.issubdtype(X_processed[col].dtype, np.number):
             try:
                 X_processed[col] = pd.to_numeric(X_processed[col], errors='coerce').fillna(0)
-            except:
+            except Exception:
                 cols_to_drop.append(col)
     
     # Drop columns that couldn't be converted
@@ -194,33 +246,10 @@ def train_model(X, y, datalake_dfs):
     if model is None:
         raise ValueError(f"All model training strategies failed: {training_errors}")
 
-    class TextModel:
-        def __init__(self, model):
-            self.model = model
-            self.training_warnings = training_errors if training_errors else None
-
-        def _transform(self, texts):
-            if not isinstance(texts, list):
-                texts = [texts]
-            df = pd.DataFrame({"text_column": texts})
-            try:
-                df["text_column"] = (
-                    df["text_column"].astype(str).str.extract(r"(\d+)").astype(float).fillna(0).astype(int)
-                )
-            except:
-                df["text_column"] = 0
-            return df
-
-        def predict(self, X):
-            # Pass-through for DataFrame inputs (standard pipeline usage)
-            if isinstance(X, pd.DataFrame):
-                return self.model.predict(X)
-            # Otherwise, support simple text inputs for convenience
-            df = self._transform(X)
-            return self.model.predict(df)
-
     text_model = TextModel(model)
-    
+    text_model.training_warnings = training_errors if training_errors else None
+    text_model.feature_names = list(X_processed.columns)
+
     # Get explanations with error handling
     try:
         text_model.explanations = get_model_explanations(model, X_processed)
@@ -232,6 +261,7 @@ def train_model(X, y, datalake_dfs):
 
 
 from pathlib import Path
+
 from utils.security import secure_join
 
 

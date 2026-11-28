@@ -7,10 +7,11 @@ Provides a settings interface for:
 - Configuring API keys
 - Downloading open source models
 """
-import streamlit as st
 import os
 from pathlib import Path
-from typing import Optional
+
+import streamlit as st
+
 
 # Lazy imports to avoid circular dependencies
 def _load_env():
@@ -27,7 +28,7 @@ def _get_registry():
 
 
 def _get_provider_base():
-    from llm_manager.providers.base import ProviderType, DOWNLOADABLE_MODELS
+    from llm_manager.providers.base import DOWNLOADABLE_MODELS, ProviderType
     return ProviderType, DOWNLOADABLE_MODELS
 
 
@@ -39,7 +40,7 @@ def render_llm_settings():
     """
     _load_env()
     registry = _get_registry()
-    ProviderType, DOWNLOADABLE_MODELS = _get_provider_base()
+    _ProviderType, DOWNLOADABLE_MODELS = _get_provider_base()
     
     st.header("🤖 LLM Model Manager")
     st.caption("Configure which AI model powers Assay's analysis")
@@ -78,7 +79,8 @@ def render_llm_settings():
                 path = Path(custom_path)
                 if path.exists():
                     if path.is_file() and path.suffix == ".gguf":
-                        from llm_manager.providers.base import ModelInfo, ProviderType as PT
+                        from llm_manager.providers.base import ModelInfo
+                        from llm_manager.providers.base import ProviderType as PT
                         model_info = ModelInfo(
                             id=f"local:{path.stem}",
                             name=path.stem.replace("-", " ").title(),
@@ -237,15 +239,15 @@ def render_llm_settings():
             try:
                 from mcp_server.credential_manager import (
                     get_kaggle_credential_status,
-                    store_kaggle_credentials,
                     get_kaggle_credentials,
-                    has_kaggle_credentials
+                    has_kaggle_credentials,  # noqa: F401 - probe: presence of the import is the check
+                    store_kaggle_credentials,
                 )
                 
                 status = get_kaggle_credential_status()
                 
                 # Check if already unlocked this session
-                session_unlocked = st.session_state.get("kaggle_unlocked", False)
+                st.session_state.get("kaggle_unlocked", False)
                 
                 if status.get("available"):
                     source = status.get("source", "unknown")
@@ -269,16 +271,16 @@ def render_llm_settings():
                                 test_creds = get_kaggle_credentials(session_password)
                                 if test_creds and test_creds.get("username"):
                                     password_verified = True
-                            except:
+                            except Exception:
                                 pass
                         
                         if password_verified:
-                            st.success(f"🔓 Unlocked for this session")
+                            st.success("🔓 Unlocked for this session")
                             st.caption(f"Username: {username}")
                             
                             # Option to clear credentials
                             if st.button("🗑️ Clear stored credentials", key="clear_kaggle"):
-                                from mcp_server.credential_manager import CredentialManager, KAGGLE_API_ID
+                                from mcp_server.credential_manager import KAGGLE_API_ID, CredentialManager
                                 cred_mgr = CredentialManager()
                                 cred_mgr.delete_credential(KAGGLE_API_ID)
                                 st.session_state.pop("kaggle_unlocked", None)
@@ -286,7 +288,7 @@ def render_llm_settings():
                                 st.success("Cleared! Re-enter credentials below.")
                                 st.rerun()
                         else:
-                            st.warning(f"🔒 Credentials stored (encrypted)")
+                            st.warning("🔒 Credentials stored (encrypted)")
                             st.caption(f"Username: {username}")
                             
                             # Unlock form
@@ -310,7 +312,7 @@ def render_llm_settings():
                             
                             with col2:
                                 if st.button("🗑️ Clear & re-enter"):
-                                    from mcp_server.credential_manager import CredentialManager, KAGGLE_API_ID
+                                    from mcp_server.credential_manager import KAGGLE_API_ID, CredentialManager
                                     cred_mgr = CredentialManager()
                                     cred_mgr.delete_credential(KAGGLE_API_ID)
                                     st.session_state.pop("kaggle_unlocked", None)
@@ -495,14 +497,16 @@ def render_llm_settings():
             
             with col3:
                 if st.button("Download", key=f"dl_{model_id}"):
-                    from llm_manager.downloader import download_model, create_model_info_for_download
+                    from llm_manager.downloader import create_model_info_for_download, download_model
                     
                     progress_bar = st.progress(0)
                     status_text = st.empty()
                     
-                    def update_progress(percent, status):
-                        progress_bar.progress(int(percent))
-                        status_text.text(status)
+                    def update_progress(percent, status, bar=progress_bar, text=status_text):
+                        # Widgets bound as defaults: the enclosing loop rebinds
+                        # progress_bar/status_text for each model row
+                        bar.progress(int(percent))
+                        text.text(status)
                     
                     path = download_model(model_id, progress_callback=update_progress)
                     

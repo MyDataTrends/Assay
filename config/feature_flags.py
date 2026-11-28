@@ -1,7 +1,7 @@
-from . import get_bool, get_int
 import logging
 import sys
 
+from . import get_bool, get_int
 
 ENABLE_LOCAL_LLM: bool = get_bool("ENABLE_LOCAL_LLM", True)
 AUTO_DOWNLOAD_LLM: bool = get_bool("AUTO_DOWNLOAD_LLM", True)

@@ -8,9 +8,8 @@ Falls back gracefully if httpx is not installed or token is missing.
 
 from __future__ import annotations
 
-import json
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from utils.logging import get_logger
 
@@ -27,7 +26,7 @@ class GitHubClient:
     is not installed or GITHUB_TOKEN is not set.
     """
 
-    def __init__(self, token: Optional[str] = None, repo: Optional[str] = None):
+    def __init__(self, token: str | None = None, repo: str | None = None):
         self.token = token or os.getenv("GITHUB_TOKEN")
         self.repo = repo or os.getenv("GITHUB_REPO", "MyDataTrends/Assay")
         self._client = None
@@ -60,7 +59,7 @@ class GitHubClient:
     def is_available(self) -> bool:
         return self._available
 
-    def _request(self, method: str, endpoint: str, **kwargs) -> Optional[Dict[str, Any]]:
+    def _request(self, method: str, endpoint: str, **kwargs) -> dict[str, Any] | None:
         """Make an API request, return parsed JSON or None on failure."""
         if not self._available:
             return None
@@ -75,10 +74,10 @@ class GitHubClient:
 
     # ── Issues ───────────────────────────────────────────────────────
 
-    def list_issues(self, state: str = "open", since: Optional[str] = None,
-                    labels: Optional[str] = None, per_page: int = 30) -> List[Dict]:
+    def list_issues(self, state: str = "open", since: str | None = None,
+                    labels: str | None = None, per_page: int = 30) -> list[dict]:
         """List repository issues."""
-        params: Dict[str, Any] = {"state": state, "per_page": per_page}
+        params: dict[str, Any] = {"state": state, "per_page": per_page}
         if since:
             params["since"] = since
         if labels:
@@ -87,11 +86,11 @@ class GitHubClient:
         result = self._request("GET", "/repos/{repo}/issues", params=params)
         return result if isinstance(result, list) else []
 
-    def get_issue(self, issue_number: int) -> Optional[Dict]:
+    def get_issue(self, issue_number: int) -> dict | None:
         """Get a single issue by number."""
         return self._request("GET", f"/repos/{{repo}}/issues/{issue_number}")
 
-    def create_comment(self, issue_number: int, body: str) -> Optional[Dict]:
+    def create_comment(self, issue_number: int, body: str) -> dict | None:
         """Add a comment to an issue or PR."""
         return self._request(
             "POST",
@@ -99,7 +98,7 @@ class GitHubClient:
             json={"body": body},
         )
 
-    def add_labels(self, issue_number: int, labels: List[str]) -> Optional[Dict]:
+    def add_labels(self, issue_number: int, labels: list[str]) -> dict | None:
         """Add labels to an issue."""
         return self._request(
             "POST",
@@ -109,23 +108,23 @@ class GitHubClient:
 
     # ── Pull Requests ────────────────────────────────────────────────
 
-    def list_pull_requests(self, state: str = "open") -> List[Dict]:
+    def list_pull_requests(self, state: str = "open") -> list[dict]:
         """List pull requests."""
         result = self._request("GET", "/repos/{repo}/pulls", params={"state": state})
         return result if isinstance(result, list) else []
 
-    def get_pull_request(self, pr_number: int) -> Optional[Dict]:
+    def get_pull_request(self, pr_number: int) -> dict | None:
         """Get a single PR by number."""
         return self._request("GET", f"/repos/{{repo}}/pulls/{pr_number}")
 
-    def get_pr_files(self, pr_number: int) -> List[Dict]:
+    def get_pr_files(self, pr_number: int) -> list[dict]:
         """Get files changed in a PR."""
         result = self._request("GET", f"/repos/{{repo}}/pulls/{pr_number}/files")
         return result if isinstance(result, list) else []
 
     # ── Repository ───────────────────────────────────────────────────
 
-    def get_repo_info(self) -> Optional[Dict]:
+    def get_repo_info(self) -> dict | None:
         """Get repository metadata (stars, forks, open issues count)."""
         return self._request("GET", "/repos/{repo}")
 

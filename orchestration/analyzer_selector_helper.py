@@ -3,50 +3,83 @@ from __future__ import annotations
 import logging
 import os
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Any
 from uuid import uuid4
 
 import pandas as pd
 from sklearn.metrics import mean_absolute_error
 
-from preprocessing.metadata_parser import infer_column_meta, merge_user_labels
-from preprocessing.save_meta import save_column_roles, _hash_df
+from config import MAX_MAPE, MIN_R2, MIN_ROWS
 from Integration.semantic_merge import rank_and_merge
-from orchestration.analysis_selector import select_analyzer
-from preprocessing.llm_preprocessor import recommend_models_with_llm
-from preprocessing.llm_analyzer import ask_follow_up_question
-from preprocessing.llm_summarizer import generate_summary
-from output.output_formatter import format_output, format_analysis
-from config import MIN_R2, MAX_MAPE, MIN_ROWS, MODEL_SAVE_PATH
-from modeling.suitability_check import assess_modelability
 from modeling.baseline_runner import run_baseline
+from modeling.suitability_check import assess_modelability
+from orchestration.analysis_selector import select_analyzer
+from output.output_formatter import format_analysis, format_output
+from preprocessing.llm_analyzer import ask_follow_up_question
+from preprocessing.llm_preprocessor import recommend_models_with_llm
+from preprocessing.llm_summarizer import generate_summary
+from preprocessing.metadata_parser import infer_column_meta, merge_user_labels
+from preprocessing.save_meta import save_column_roles
 
 
 class AnalyzerSelector:
     """Select and run the best analyzer for the dataset."""
 
+    @staticmethod
+    def _identifier_columns(df: pd.DataFrame, meta, target_column) -> list[str]:
+        """Per-row identifier columns, which must not become model features.
+
+        An ID carries no signal but is highly separable, so a tree model will
+        happily rank it as the top driver — leakage that produces a confident,
+        meaningless explanation. Requires BOTH an inferred identifier role and
+        near-unique values, so real categoricals are never dropped.
+        """
+        if df.empty:
+            return []
+        roles = {m.name: (m.role or "") for m in meta}
+        dropped = []
+        for col in df.columns:
+            if col == target_column:
+                continue
+            role = roles.get(col, "")
+            if role == "id" or role.endswith("_id"):
+                if df[col].nunique(dropna=True) >= 0.9 * len(df):
+                    dropped.append(col)
+        return dropped
+
     def _run_pipeline(self, df: pd.DataFrame, meta, target_column, datalake_dfs):
-        from modeling.model_training import train_model
         from modeling.model_selector import evaluate_model
+        from modeling.model_training import train_model
         df_run, report = rank_and_merge(df, meta)
         if target_column not in df_run.columns:
             logging.warning("Target column %s not in dataset after merge", target_column)
             return None
-        model = train_model(df_run.drop(columns=[target_column]), df_run[target_column], datalake_dfs)
-        preds = model.predict(df_run.drop(columns=[target_column]))
+
+        id_cols = self._identifier_columns(df_run, meta, target_column)
+        features = df_run.drop(columns=[target_column, *id_cols])
+        if features.empty or features.shape[1] == 0:
+            # Nothing left to learn from; keep the identifiers rather than fail
+            features = df_run.drop(columns=[target_column])
+            id_cols = []
+        elif id_cols:
+            logging.info("Excluded identifier columns from modeling: %s", ", ".join(id_cols))
+
+        model = train_model(features, df_run[target_column], datalake_dfs)
+        preds = model.predict(features)
         mae_val = mean_absolute_error(df_run[target_column], preds)
-        em = evaluate_model(model, df_run.drop(columns=[target_column]), df_run[target_column])
+        em = evaluate_model(model, features, df_run[target_column])
         em["mae"] = mae_val
+        em["excluded_identifier_columns"] = id_cols
         return df_run, report, model, preds, em
 
     def analyze(
         self,
         df: pd.DataFrame,
         target_column: str,
-        datalake_dfs: Optional[dict] = None,
-        user_labels: Optional[dict[str, str]] = None,
-        run_id: Optional[str] = None,
-    ) -> Dict[str, Any]:
+        datalake_dfs: dict | None = None,
+        user_labels: dict[str, str] | None = None,
+        run_id: str | None = None,
+    ) -> dict[str, Any]:
         datalake_dfs = datalake_dfs or {}
 
         # ---------- Cheap suitability check before heavy modeling ----------
@@ -75,14 +108,14 @@ class AnalyzerSelector:
         run_id = run_id or str(uuid4())
         model_dir = Path(os.getenv("LOCAL_DATA_DIR", "local_data")) / "models" / run_id
         model_dir.mkdir(parents=True, exist_ok=True)
-        model_path = model_dir / "best_model"
+        model_dir / "best_model"
 
         column_meta = infer_column_meta(df)
         result = self._run_pipeline(df, column_meta, target_column, datalake_dfs)
         if result is None:
             return {"error": "Target column missing after merge"}
         df_run, merge_report, model, predictions, eval_metrics = result
-        metrics_history: Dict[str, Any] = {"semantic_merge": eval_metrics}
+        metrics_history: dict[str, Any] = {"semantic_merge": eval_metrics}
         model_recommendations = {"semantic_merge": recommend_models_with_llm(df_run)}
         needs_role_review = False
         score_ok = eval_metrics["r2"] >= MIN_R2 and eval_metrics["mape"] <= MAX_MAPE
@@ -146,6 +179,7 @@ class AnalyzerSelector:
         res = {
             "output": formatted_output,
             "analysis": formatted_analysis,
+            "analysis_type": suitability["task"],
             "metrics": metrics_history,
             "recommended_models": model_recommendations,
             "actions": [],

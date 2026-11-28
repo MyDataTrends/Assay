@@ -8,8 +8,8 @@ Shows:
 - "Your LLM is learning!" messaging
 """
 
+
 import streamlit as st
-from typing import Dict, Any
 
 
 def render_learning_progress(compact: bool = False):
@@ -23,7 +23,7 @@ def render_learning_progress(compact: bool = False):
         from llm_learning.interaction_logger import get_interaction_logger
         logger = get_interaction_logger()
         progress = logger.get_learning_progress()
-    except Exception as e:
+    except Exception:
         # Module not available or error
         if not compact:
             st.caption("Learning progress unavailable")

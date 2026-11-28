@@ -16,8 +16,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents.base import AgentConfig, Priority, TriggerType
-from agents.telemetry import TelemetryAgent, KNOWN_AGENTS
-
+from agents.telemetry import KNOWN_AGENTS, TelemetryAgent
 
 # ── Helpers ───────────────────────────────────────────────────────────
 
@@ -214,13 +213,13 @@ class TestCollectAgentHealth:
 
         # Re-point agent's knowledge of state dir
         import agents.telemetry as t_mod
-        orig = t_mod.Path(__file__)  # not used directly — we read via sqlite
+        t_mod.Path(__file__)  # not used directly — we read via sqlite
 
         health = agent._collect_agent_health(7)
-        conductor = health.get("conductor", {})
+        health.get("conductor", {})
         # Should find 2 runs if state_dir matches KNOWN_AGENTS lookup
         # The agent reads from Path(__file__).parent / "state" — redirect:
-        with patch("agents.telemetry.Path") as MockPath:
+        with patch("agents.telemetry.Path"):
             # Just verify graceful handling — detailed test via integration
             pass
 
@@ -281,7 +280,7 @@ class TestComputeTrends:
 
     def test_trend_structure(self, agent, patched_home):
         trends = agent._compute_trends(7)
-        for key, t in trends.items():
+        for _key, t in trends.items():
             assert "current" in t
             assert "previous" in t
             assert "delta_pct" in t

@@ -127,29 +127,32 @@ def get_usage_table():
     return dynamodb_client.Table(USAGE_TRACKING_TABLE)
 
 
-import yaml
 from pathlib import Path
+
+import yaml
+
 from utils.security import secure_join
+
 
 def load_yaml(path: str | Path):
     safe_path = secure_join(Path.cwd(), str(path))
-    with open(safe_path, "r", encoding="utf-8") as f:
+    with open(safe_path, encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
 
 # Feature flags
 from .feature_flags import (
-    ENABLE_LOCAL_LLM,
-    AUTO_DOWNLOAD_LLM,
-    ENABLE_PROMETHEUS,
-    MAX_ROWS_FIRST_PASS,
-    MAX_FEATURES_FIRST_PASS,
-    MODEL_TIME_BUDGET_SECONDS,
     ALLOW_FULL_COMPARE_MODELS,
+    AUTO_DOWNLOAD_LLM,
+    DEV_MODE,
+    ENABLE_HEAVY_EXPLANATIONS,
+    ENABLE_LOCAL_LLM,
+    ENABLE_PROMETHEUS,
+    ENABLE_SHAP_EXPLANATIONS,
+    MAX_FEATURES_FIRST_PASS,
+    MAX_ROWS_FIRST_PASS,
+    MODEL_TIME_BUDGET_SECONDS,
     PROFILE_MAX_COLS,
     PROFILE_SAMPLE_ROWS,
-    ENABLE_HEAVY_EXPLANATIONS,
-    ENABLE_SHAP_EXPLANATIONS,
-    DEV_MODE,
 )
 
 

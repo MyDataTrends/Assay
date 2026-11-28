@@ -1,19 +1,17 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import pandas as pd
 
 from catalog.semantic_index import (
+    fetch_semantic_index_from_s3,
     find_tables_by_roles,
     get_table_metadata,
-    fetch_semantic_index_from_s3,
 )
-from config import USE_CLOUD, BUCKET_NAME, SEMANTIC_INDEX_KEY
+from config import BUCKET_NAME, SEMANTIC_INDEX_KEY, USE_CLOUD
 from preprocessing.column_meta import ColumnMeta
 from utils.key_mappers import hash_columns, zip_to_fips
-
 
 _DATASETS_DIR = Path(__file__).resolve().parents[1] / "datasets"
 _INDEX_DB = Path(__file__).resolve().parents[1] / "catalog" / "semantic_index.db"
@@ -37,7 +35,7 @@ def _load_dataset(name: str, datasets_dir: Path = _DATASETS_DIR) -> pd.DataFrame
     return None
 
 
-def find_candidate_tables(column_meta: List[ColumnMeta]) -> List[str]:
+def find_candidate_tables(column_meta: list[ColumnMeta]) -> list[str]:
     roles = {m.role for m in column_meta if m.role != "unknown"}
     if not roles:
         return []
@@ -47,11 +45,11 @@ def find_candidate_tables(column_meta: List[ColumnMeta]) -> List[str]:
 def synthesise_join_keys(
     df_user: pd.DataFrame,
     df_table: pd.DataFrame,
-    user_meta: List[ColumnMeta],
-    table_meta: List[Tuple[str, str]],
-) -> Tuple[pd.DataFrame, pd.DataFrame, List[Tuple[str, str]], str]:
-    user_roles: Dict[str, str] = {m.role: m.name for m in user_meta}
-    table_roles: Dict[str, str] = {role: name for name, role in table_meta}
+    user_meta: list[ColumnMeta],
+    table_meta: list[tuple[str, str]],
+) -> tuple[pd.DataFrame, pd.DataFrame, list[tuple[str, str]], str]:
+    user_roles: dict[str, str] = {m.role: m.name for m in user_meta}
+    table_roles: dict[str, str] = {role: name for name, role in table_meta}
 
     shared = [(user_roles[r], table_roles[r]) for r in set(user_roles) & set(table_roles)]
     if shared:
@@ -89,8 +87,8 @@ def synthesise_join_keys(
 def _attempt_merge(
     df_user: pd.DataFrame,
     table_df: pd.DataFrame,
-    left_on: List[str],
-    right_on: List[str],
+    left_on: list[str],
+    right_on: list[str],
 ) -> pd.DataFrame | None:
     """Attempt a merge with multiple type coercion strategies.
     
@@ -144,12 +142,28 @@ def _attempt_merge(
     return None
 
 
+def _is_self_merge(df_user: pd.DataFrame, table_df: pd.DataFrame,
+                   overlap_threshold: float = 0.8) -> bool:
+    """True when a candidate table is really the user's own dataset.
+
+    Enrichment means adding columns the user does not have. A candidate that
+    shares nearly all of their columns is the same table (or a copy of it),
+    and merging it back in is leakage, not enrichment.
+    """
+    user_cols = {str(c).lower() for c in df_user.columns}
+    table_cols = {str(c).lower() for c in table_df.columns}
+    if not user_cols or not table_cols:
+        return False
+    shared = len(user_cols & table_cols)
+    return shared / len(user_cols) >= overlap_threshold
+
+
 def rank_and_merge(
     df_user: pd.DataFrame,
-    column_meta: List[ColumnMeta],
+    column_meta: list[ColumnMeta],
     datasets_dir: Path | None = None,
     max_merges: int = 3,
-) -> Tuple[pd.DataFrame, Dict]:
+) -> tuple[pd.DataFrame, dict]:
     """Find and merge the best matching public datasets.
     
     Tries all candidate tables, gracefully skipping failures.
@@ -180,7 +194,16 @@ def rank_and_merge(
         if table_df is None:
             failed_merges.append({"table": name, "reason": "load_failed"})
             continue
-            
+
+        if _is_self_merge(current_df, table_df):
+            # The bundled sample datasets live in the same directory used as
+            # the enrichment corpus, so analysing a sample would otherwise
+            # join it to itself — re-introducing the target as a _y column and
+            # producing a meaningless near-perfect score.
+            failed_merges.append({"table": name, "reason": "same_dataset"})
+            continue
+
+
         table_meta = get_table_metadata(name, db_path=_INDEX_DB)
         u_df, t_df, join_keys, method = synthesise_join_keys(
             current_df, table_df, column_meta, table_meta

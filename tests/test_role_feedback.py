@@ -1,7 +1,9 @@
 import importlib
+
 import pandas as pd
-from preprocessing import metadata_parser as mp
+
 from feedback.role_corrections import store_role_corrections
+from preprocessing import metadata_parser as mp
 
 
 def test_feedback_applied(monkeypatch, tmp_path):

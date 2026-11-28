@@ -5,18 +5,18 @@ import json
 import os
 import sqlite3
 from pathlib import Path
-from datetime import datetime
-from typing import Optional, Any
-from utils.security import secure_join
+from typing import Any
 
 import pandas as pd
-from utils.logging import configure_logging, get_logger
+
 from categorization.categorize import categorize_dataset
 from config import (
     CSV_READ_CHUNKSIZE,
     DESCRIBE_SAMPLE_ROWS,
     LARGE_FILE_BYTES,
 )
+from utils.logging import configure_logging, get_logger
+from utils.security import secure_join
 
 from .base import StorageBackend
 
@@ -94,7 +94,7 @@ class LocalStorage(StorageBackend):
 
 
 def parse_file(
-    data: bytes, file_name: Optional[str] = None, file_type: Optional[str] = None
+    data: bytes, file_name: str | None = None, file_type: str | None = None
 ) -> pd.DataFrame | dict:
     """Parse raw file bytes into a DataFrame and validate content."""
     if file_type is None and file_name:

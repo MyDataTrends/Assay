@@ -14,14 +14,17 @@ Usage:
     artifact = store.load(run_id)
     replay_result = store.replay(run_id)
 """
+import hashlib
 import json
 import logging
-import hashlib
-import pickle
-from dataclasses import dataclass, asdict, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Optional
+
+if TYPE_CHECKING:  # import cycle: the planner constructs these at runtime
+    from orchestration.cascade_planner import ExecutionPlan, ExecutionResult
+
 import pandas as pd
 
 logger = logging.getLogger(__name__)
@@ -34,10 +37,10 @@ _ARTIFACT_DIR = Path(__file__).resolve().parents[1] / "local_data" / "run_artifa
 class DataSnapshot:
     """Snapshot of input data for reproducibility."""
     shape: tuple
-    columns: List[str]
-    dtypes: Dict[str, str]
+    columns: list[str]
+    dtypes: dict[str, str]
     sample_hash: str  # Hash of first 100 rows for validation
-    sample_data: Optional[List[Dict]] = None  # First 5 rows for debugging
+    sample_data: list[dict] | None = None  # First 5 rows for debugging
     
     @classmethod
     def from_dataframe(cls, df: pd.DataFrame, include_sample: bool = True) -> "DataSnapshot":
@@ -68,30 +71,30 @@ class RunArtifact:
     intent: str
     
     # Input snapshot
-    data_snapshot: Optional[DataSnapshot] = None
-    context_keys: List[str] = field(default_factory=list)
+    data_snapshot: DataSnapshot | None = None
+    context_keys: list[str] = field(default_factory=list)
     
     # Execution details
-    plan_json: Dict[str, Any] = field(default_factory=dict)
-    step_results: List[Dict[str, Any]] = field(default_factory=list)
+    plan_json: dict[str, Any] = field(default_factory=dict)
+    step_results: list[dict[str, Any]] = field(default_factory=list)
     
     # Output
     success: bool = False
-    output_summary: Optional[str] = None
-    error: Optional[str] = None
+    output_summary: str | None = None
+    error: str | None = None
     execution_time_ms: int = 0
     
     # Metadata
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         if self.data_snapshot:
             d["data_snapshot"] = asdict(self.data_snapshot)
         return d
     
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "RunArtifact":
+    def from_dict(cls, d: dict[str, Any]) -> "RunArtifact":
         """Reconstruct from dictionary."""
         snapshot_data = d.pop("data_snapshot", None)
         snapshot = None
@@ -111,17 +114,17 @@ class ArtifactStore:
     - Analyzing execution patterns
     """
     
-    def __init__(self, storage_dir: Optional[Path] = None):
+    def __init__(self, storage_dir: Path | None = None):
         self.storage_dir = storage_dir or _ARTIFACT_DIR
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self._index_file = self.storage_dir / "index.json"
         self._index = self._load_index()
     
-    def _load_index(self) -> Dict[str, Dict]:
+    def _load_index(self) -> dict[str, dict]:
         """Load artifact index."""
         if self._index_file.exists():
             try:
-                with open(self._index_file, "r") as f:
+                with open(self._index_file) as f:
                     return json.load(f)
             except Exception as e:
                 logger.warning(f"Failed to load artifact index: {e}")
@@ -139,7 +142,7 @@ class ArtifactStore:
         self,
         plan: "ExecutionPlan",
         result: "ExecutionResult",
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> str:
         """
         Save a complete execution artifact.
@@ -152,7 +155,6 @@ class ArtifactStore:
         Returns:
             The run_id
         """
-        from orchestration.cascade_planner import ExecutionPlan, ExecutionResult
         
         context = context or {}
         run_id = plan.plan_id
@@ -205,7 +207,7 @@ class ArtifactStore:
             logger.error(f"Failed to save artifact: {e}")
             raise
     
-    def load(self, run_id: str) -> Optional[RunArtifact]:
+    def load(self, run_id: str) -> RunArtifact | None:
         """Load an artifact by run_id."""
         if run_id not in self._index:
             logger.warning(f"Artifact not found: {run_id}")
@@ -217,14 +219,14 @@ class ArtifactStore:
             return None
         
         try:
-            with open(artifact_file, "r") as f:
+            with open(artifact_file) as f:
                 data = json.load(f)
             return RunArtifact.from_dict(data)
         except Exception as e:
             logger.error(f"Failed to load artifact: {e}")
             return None
     
-    def list_recent(self, limit: int = 10, failed_only: bool = False) -> List[Dict[str, Any]]:
+    def list_recent(self, limit: int = 10, failed_only: bool = False) -> list[dict[str, Any]]:
         """List recent artifacts."""
         artifacts = list(self._index.values())
         
@@ -256,7 +258,7 @@ class ArtifactStore:
     def replay(
         self,
         run_id: str,
-        context: Optional[Dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> Optional["ExecutionResult"]:
         """
         Replay a saved execution.
@@ -271,9 +273,8 @@ class ArtifactStore:
         from orchestration.cascade_planner import (
             CascadePlanner,
             ExecutionPlan,
-            PlanStep,
             Intent,
-            PlanStatus,
+            PlanStep,
         )
         
         artifact = self.load(run_id)
@@ -313,7 +314,7 @@ class ArtifactStore:
         logger.info(f"Replayed {run_id} -> {plan.plan_id}")
         return result
     
-    def get_failed_runs(self, limit: int = 5) -> List[RunArtifact]:
+    def get_failed_runs(self, limit: int = 5) -> list[RunArtifact]:
         """Get the most recent failed runs."""
         failed = self.list_recent(limit=limit * 2, failed_only=True)
         artifacts = []
@@ -349,7 +350,7 @@ class ArtifactStore:
 # Global Access
 # =============================================================================
 
-_store: Optional[ArtifactStore] = None
+_store: ArtifactStore | None = None
 
 
 def get_artifact_store() -> ArtifactStore:

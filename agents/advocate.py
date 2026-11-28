@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -43,7 +42,7 @@ class AdvocateAgent(BaseAgent):
     name = "advocate"
     trigger_type = TriggerType.CRON
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("advocate")
         self.stale_days = (config.extra or {}).get("stale_days", 14) if config else 14
@@ -80,12 +79,12 @@ class AdvocateAgent(BaseAgent):
                 issue_num = issue["number"]
                 title = issue.get("title", "")
                 body = issue.get("body", "")
-                labels = [l["name"] for l in issue.get("labels", [])]
-                updated_at = issue.get("updated_at", "")
+                labels = [label["name"] for label in issue.get("labels", [])]
+                issue.get("updated_at", "")
 
                 # Skip already-labeled issues (already processed)
                 agent_labels = {"bug", "enhancement", "question", "documentation", "security"}
-                if any(l in agent_labels for l in labels):
+                if any(label in agent_labels for label in labels):
                     continue
 
                 # Classify
@@ -192,7 +191,7 @@ class AdvocateAgent(BaseAgent):
         else:
             return "question"
 
-    def _generate_response(self, title: str, body: str) -> Optional[str]:
+    def _generate_response(self, title: str, body: str) -> str | None:
         """Generate a helpful response for a question-type issue."""
         try:
             from llm_manager.llm_interface import get_llm_chat, is_llm_available
@@ -219,7 +218,7 @@ class AdvocateAgent(BaseAgent):
             logger.debug("Response generation failed: %s", exc)
             return None
 
-    def _check_stale_issues(self, client, issues: List[Dict], result: AgentResult) -> int:
+    def _check_stale_issues(self, client, issues: list[dict], result: AgentResult) -> int:
         """Flag issues with no activity for stale_days."""
         stale_count = 0
         cutoff = datetime.utcnow() - timedelta(days=self.stale_days)
@@ -229,7 +228,7 @@ class AdvocateAgent(BaseAgent):
                 continue
 
             updated_str = issue.get("updated_at", "")
-            labels = [l["name"] for l in issue.get("labels", [])]
+            labels = [label["name"] for label in issue.get("labels", [])]
 
             if "stale" in labels:
                 continue

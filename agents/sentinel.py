@@ -9,11 +9,12 @@ are surfaced to the human for review.
 from __future__ import annotations
 
 import json
-import os
+import re
 import subprocess
+import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from agents.base import AgentConfig, AgentResult, BaseAgent, Priority, TriggerType
 from agents.memory.operational import OperationalMemory
@@ -40,7 +41,7 @@ class SentinelAgent(BaseAgent):
     name = "sentinel"
     trigger_type = TriggerType.EVENT
 
-    def __init__(self, config: Optional[AgentConfig] = None):
+    def __init__(self, config: AgentConfig | None = None):
         super().__init__(config)
         self.memory = OperationalMemory("sentinel")
         self.min_confidence = (config.extra or {}).get("min_confidence_score", 7) if config else 7
@@ -123,15 +124,20 @@ class SentinelAgent(BaseAgent):
         )
         return result
 
-    def _run_tests(self) -> Dict[str, Any]:
+    def _run_tests(self) -> dict[str, Any]:
         """Run pytest and capture results."""
         try:
+            # sys.executable, not bare "python": the latter resolves to
+            # whatever is first on PATH, which is usually not the venv that
+            # has pytest and the project's dependencies installed.
             proc = subprocess.run(
-                ["python", "-m", "pytest", "--tb=short", "-q"],
+                [sys.executable, "-m", "pytest", "--tb=short", "-q"],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 cwd=str(PROJECT_ROOT),
-                timeout=300,
+                timeout=900,
             )
             output = proc.stdout + proc.stderr
 
@@ -154,7 +160,7 @@ class SentinelAgent(BaseAgent):
             return {"passed": 0, "failed": 0, "errors": 1, "total": 0,
                     "returncode": -1, "all_passed": False, "output_tail": str(exc)}
 
-    def _parse_pytest_output(self, output: str) -> Tuple[int, int, int, int]:
+    def _parse_pytest_output(self, output: str) -> tuple[int, int, int, int]:
         """Extract pass/fail/error counts from pytest output."""
         import re
         passed = failed = errors = 0
@@ -173,10 +179,15 @@ class SentinelAgent(BaseAgent):
         total = passed + failed + errors
         return passed, failed, errors, total
 
-    def _run_linter(self, changed_files: List[str] = None) -> Dict[str, Any]:
-        """Run ruff linter and capture results."""
+    def _run_linter(self, changed_files: list[str] | None = None) -> dict[str, Any]:
+        """Run ruff linter and capture results.
+
+        A linter that could not run reports available=False and is never
+        treated as clean: a QA gate must not award confidence for a check
+        that did not happen.
+        """
         try:
-            cmd = ["python", "-m", "ruff", "check"]
+            cmd = [sys.executable, "-m", "ruff", "check"]
             if changed_files:
                 cmd.extend(changed_files)
             else:
@@ -186,23 +197,41 @@ class SentinelAgent(BaseAgent):
                 cmd,
                 capture_output=True,
                 text=True,
+                # Without an explicit codec these decode as cp1252 on Windows
+                # and ruff's output raises UnicodeDecodeError, which silently
+                # reported zero issues while thousands existed.
+                encoding="utf-8",
+                errors="replace",
                 cwd=str(PROJECT_ROOT),
-                timeout=60,
+                timeout=120,
             )
 
-            issues = proc.stdout.count("\n") if proc.stdout else 0
+            output = (proc.stdout or "") + (proc.stderr or "")
+            if "No module named" in output:
+                return {"issues": -1, "clean": False, "available": False,
+                        "output_tail": "ruff not installed"}
+
+            # Prefer ruff's own count ("Found N errors"); fall back to lines
+            match = re.search(r"Found (\d+) error", output)
+            if match:
+                issues = int(match.group(1))
+            else:
+                issues = proc.stdout.count("\n") if proc.stdout else 0
 
             return {
                 "issues": issues,
                 "clean": proc.returncode == 0,
+                "available": True,
                 "output_tail": proc.stdout[-300:] if proc.stdout and len(proc.stdout) > 300 else (proc.stdout or ""),
             }
         except FileNotFoundError:
-            return {"issues": -1, "clean": True, "output_tail": "ruff not installed"}
+            return {"issues": -1, "clean": False, "available": False,
+                    "output_tail": "ruff not installed"}
         except Exception as exc:
-            return {"issues": -1, "clean": True, "output_tail": str(exc)}
+            return {"issues": -1, "clean": False, "available": False,
+                    "output_tail": str(exc)}
 
-    def _calculate_confidence(self, test_results: Dict, lint_results: Dict) -> int:
+    def _calculate_confidence(self, test_results: dict, lint_results: dict) -> int:
         """
         Calculate confidence score (1-10).
 
@@ -228,11 +257,13 @@ class SentinelAgent(BaseAgent):
             else:
                 score += 1
 
-        # Lint score (0-2)
-        if lint_results.get("clean"):
-            score += 2
-        elif lint_results.get("issues", 0) < 5:
-            score += 1
+        # Lint score (0-2). An unavailable linter scores nothing — it is an
+        # unknown, not a pass.
+        if lint_results.get("available", True):
+            if lint_results.get("clean"):
+                score += 2
+            elif lint_results.get("issues", 0) < 5:
+                score += 1
 
         # Error score (0-2)
         if test_results.get("errors", 0) == 0:
@@ -252,8 +283,8 @@ class SentinelAgent(BaseAgent):
 
         return min(score, 10)
 
-    def _generate_report(self, test_results: Dict, lint_results: Dict,
-                         score: int, pr_number: Optional[int] = None) -> str:
+    def _generate_report(self, test_results: dict, lint_results: dict,
+                         score: int, pr_number: int | None = None) -> str:
         """Generate a markdown QA report."""
         lines = [
             "## 🛡️ Sentinel QA Report",
@@ -305,7 +336,7 @@ class SentinelAgent(BaseAgent):
         except Exception as exc:
             logger.warning("Failed to post PR comment: %s", exc)
 
-    def _load_history(self) -> List[Dict]:
+    def _load_history(self) -> list[dict]:
         """Load QA history from JSON file."""
         if not QA_HISTORY_FILE.exists():
             return []
@@ -314,7 +345,7 @@ class SentinelAgent(BaseAgent):
         except Exception:
             return []
 
-    def _update_history(self, score: int, test_results: Dict, lint_results: Dict) -> None:
+    def _update_history(self, score: int, test_results: dict, lint_results: dict) -> None:
         """Append to QA history."""
         QA_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         history = self._load_history()

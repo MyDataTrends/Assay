@@ -9,11 +9,11 @@ Usage:
     
     render_replay_panel()
 """
-import streamlit as st
 import logging
-import json
 from datetime import datetime
-from typing import Optional, Dict, Any, List
+from typing import Any
+
+import streamlit as st
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +30,10 @@ def render_replay_panel():
     st.subheader("🔄 Replay Failed Executions")
     
     try:
-        from orchestration import get_artifact_store, get_planner
+        from orchestration import (  # noqa: F401 - probe: presence of the import is the check
+            get_artifact_store,
+            get_planner,
+        )
         
         store = get_artifact_store()
         failed_runs = store.list_recent(limit=10, failed_only=True)
@@ -118,7 +121,6 @@ def _handle_replay(artifact, store, run_id: str):
     st.info("🔄 Replaying execution...")
     
     try:
-        from orchestration import get_planner
         import pandas as pd
         
         # Check if we have the original data in session state
@@ -203,7 +205,7 @@ def render_quick_replay_button():
 # Failure Summary Stats
 # =============================================================================
 
-def get_failure_summary() -> Dict[str, Any]:
+def get_failure_summary() -> dict[str, Any]:
     """
     Get a summary of recent failures for dashboard display.
     

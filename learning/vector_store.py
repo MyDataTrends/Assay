@@ -2,12 +2,13 @@
 Vector Store implementation using SQLite for local, lightweight RAG.
 Stores code examples and their embeddings for retrieval during chat.
 """
-import sqlite3
 import json
-import numpy as np
 import os
-from typing import List, Dict, Optional, Any
-from datetime import datetime
+import sqlite3
+from typing import Any
+
+import numpy as np
+
 
 class VectorStore:
     def __init__(self, db_path: str = "assay_memory.db"):
@@ -53,7 +54,7 @@ class VectorStore:
                    code: str, 
                    embedding: np.ndarray, 
                    explanation: str = "",
-                   metadata: Dict[str, Any] = None,
+                   metadata: dict[str, Any] | None = None,
                    source: str = "user_feedback") -> int:
         """
         Add a new code example to the store.
@@ -88,7 +89,7 @@ class VectorStore:
         conn.close()
         return row_id
 
-    def search(self, query_embedding: np.ndarray, limit: int = 3, threshold: float = 0.0) -> List[Dict]:
+    def search(self, query_embedding: np.ndarray, limit: int = 3, threshold: float = 0.0) -> list[dict]:
         """
         Find the most similar examples to the query embedding.
         Uses cosine similarity.
@@ -159,7 +160,7 @@ class VectorStore:
         conn.close()
         return results
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> dict[str, Any]:
         """Return statistics about the stored examples."""
         conn = sqlite3.connect(self.db_path)
         c = conn.cursor()

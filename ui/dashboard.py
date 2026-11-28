@@ -1,18 +1,20 @@
 # === Ensure project root is in Python path ===
 import sys
 from pathlib import Path
+
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 import os
+
 os.environ.setdefault("STREAMLIT_SERVER_ENABLECORS", "true")
 
-import streamlit as st
-import pandas as pd
 import json
-import hashlib
-from typing import Any, Dict, Optional
+from typing import Any
+
+import pandas as pd
+import streamlit as st
 
 # Configure page - MUST be first Streamlit command
 st.set_page_config(
@@ -23,16 +25,12 @@ st.set_page_config(
 )
 
 # Imports after page config
-from modeling.llm_dynamic_analyzer import dynamic_analyze as run_workflow
-from orchestration.data_quality_scorer import compute_safety_metrics, summarize_for_display
-from orchestration.analysis_selector import select_analyzer
-from preprocessing.metadata_parser import infer_column_meta, merge_user_labels
-from preprocessing.sanitize import scrub_df
-from storage.local_backend import load_datalake_dfs
-from feedback.ratings import store_rating
-from ui import redaction_banner
-from ui.exploratory_tab import render_exploratory_tab
 from datetime import datetime
+
+from orchestration.data_quality_scorer import compute_safety_metrics, summarize_for_display
+from orchestration.orchestrate_workflow import run_workflow
+from preprocessing.metadata_parser import infer_column_meta
+from ui.exploratory_tab import render_exploratory_tab
 
 # ============================================================================
 # AUTO-SAVE RESULTS
@@ -59,9 +57,9 @@ def _auto_save_results(result: dict, data_name: str) -> Path:
     # Update index file
     index_path = OUTPUT_DIR / "index.json"
     try:
-        with open(index_path, "r") as f:
+        with open(index_path) as f:
             index = json.load(f)
-    except:
+    except Exception:
         index = {"runs": []}
     
     index["runs"].append({
@@ -166,8 +164,26 @@ if "analysis_running" not in st.session_state:
 # ============================================================================
 # SIDEBAR NAVIGATION
 # ============================================================================
+def llm_status_badge() -> str:
+    """One-line honest LLM status shared by the sidebar and settings page."""
+    # Derive the process-level opt-out from THIS session's choice on every
+    # rerun: the badge is correct the moment the setting changes, and a stale
+    # opt-out from a previous browser session can't leak into a new one.
+    os.environ["ASSAY_DISABLE_LLM"] = (
+        "1" if st.session_state.get("llm_mode") == "No LLM" else "0"
+    )
+    try:
+        from llm_manager.llm_interface import get_active_model_name, is_llm_available
+        if is_llm_available():
+            return f"🟢 LLM: {get_active_model_name()}"
+        return "⚪ No LLM — deterministic mode"
+    except Exception:
+        return "⚪ LLM status unavailable"
+
+
 with st.sidebar:
     st.markdown("## 🦉 Assay")
+    st.caption(llm_status_badge())
     st.markdown("---")
     
     # Navigation
@@ -198,7 +214,49 @@ with st.sidebar:
         st.rerun()
     
     st.markdown("---")
-    
+
+    # Project selector (P1-4): artifacts persist to the active project
+    st.markdown("### 📂 Project")
+    try:
+        from storage.project_store import get_project_store
+        _pstore = get_project_store()
+        _projects = _pstore.list_projects()
+        _options = ["Quick analysis (no project)"] + [p["name"] for p in _projects]
+        _ids = [None] + [p["project_id"] for p in _projects]
+        _current = st.session_state.get("active_project_id")
+        _idx = _ids.index(_current) if _current in _ids else 0
+        _sel = st.selectbox("Active project", _options, index=_idx,
+                            label_visibility="collapsed")
+        st.session_state.active_project_id = _ids[_options.index(_sel)]
+
+        with st.expander("➕ New project", expanded=False):
+            _new_name = st.text_input("Project name", key="new_project_name")
+            if st.button("Create project") and _new_name.strip():
+                _proj = _pstore.create(_new_name.strip())
+                st.session_state.active_project_id = _proj.project_id
+                st.rerun()
+
+        if st.session_state.get("active_project_id"):
+            _arts = _pstore.list_artifacts(st.session_state.active_project_id)
+            with st.expander(f"📚 History ({len(_arts)} artifact(s))", expanded=False):
+                if not _arts:
+                    st.caption("No artifacts yet — run an analysis.")
+                for _a in _arts[:10]:
+                    _c1, _c2 = st.columns([3, 1])
+                    _c1.caption(f"{_a['name']} · {_a['created_at'][:16]}")
+                    if _c2.button("Load", key=f"load_{_a['artifact_id']}",
+                                  disabled=st.session_state.data is None,
+                                  help=("Loads this stored result into the Results page. "
+                                        "Requires a dataset to be loaded.")):
+                        st.session_state.result = _pstore.load_artifact(
+                            st.session_state.active_project_id, _a["artifact_id"])
+                        st.session_state.page = "results"
+                        st.rerun()
+    except Exception as _e:
+        st.caption(f"Projects unavailable: {_e}")
+
+    st.markdown("---")
+
     # Quick upload in sidebar
     st.markdown("### 📁 Quick Upload")
     uploaded_file = st.file_uploader(
@@ -429,7 +487,7 @@ def render_analyze():
         
         # Target column selection
         st.markdown("#### 🎯 Target Column")
-        target_options = ["Auto-detect"] + list(data.columns)
+        target_options = ["Auto-detect", *list(data.columns)]
         target = st.selectbox(
             "Select the column you want to predict/analyze",
             target_options,
@@ -439,14 +497,19 @@ def render_analyze():
         
         # Analysis type
         st.markdown("#### 📈 Analysis Type")
+        _ANALYSIS_TYPE_LABELS = {
+            "🤖 Auto (Recommended)": "auto",
+            "📊 Descriptive Only": "descriptive",
+            "🔮 Predictive Modeling": "predictive",
+        }
         analysis_type = st.radio(
             "Choose analysis approach",
-            ["🤖 Auto (Recommended)", "📊 Descriptive Only", "🔮 Predictive Modeling"],
+            list(_ANALYSIS_TYPE_LABELS),
             horizontal=True,
         )
-        st.session_state.analysis_type = analysis_type
+        st.session_state.analysis_type = _ANALYSIS_TYPE_LABELS.get(analysis_type, "auto")
         
-        # Advanced options
+        # Advanced options (session-state keys are read at Start Analysis time)
         with st.expander("⚙️ Advanced Options"):
             col1, col2 = st.columns(2)
             with col1:
@@ -454,7 +517,7 @@ def render_analyze():
                 st.checkbox("Auto-enrich with public data", value=True, key="enable_enrichment")
             with col2:
                 st.checkbox("Run diagnostics", value=True, key="enable_diagnostics")
-                st.checkbox("Generate business summary", value=True, key="enable_summary")
+                st.checkbox("Advanced models (LightGBM/XGBoost)", value=True, key="advanced_models")
     
     with tab4:
         st.markdown("### 🚀 Run Analysis")
@@ -466,20 +529,87 @@ def render_analyze():
         3. Select and train the best model
         4. Generate insights and explanations
         """)
+
+        # Knowledge web (P2-3): prior confounds recorded for this project/data
+        try:
+            from orchestration.confound_tags import get_confound_store
+            _proj_id = st.session_state.get("active_project_id")
+            if _proj_id:
+                _prior = get_confound_store().get_tags(
+                    _proj_id, domain=st.session_state.get("data_name"), limit=5)
+                if _prior:
+                    with st.expander(f"📌 Prior confounds in this project ({len(_prior)})",
+                                     expanded=True):
+                        for _t in _prior:
+                            st.markdown(f"- **[{_t['severity']}]** {_t['description']}")
+        except Exception:
+            pass
         
         if st.button("🚀 Start Analysis", type="primary"):
             with st.spinner("Analyzing your data... This may take a moment."):
                 try:
+                    # Apply Advanced Options: flags are read at call time by the
+                    # modeling layer, so they take effect on this run.
+                    os.environ["ENABLE_SHAP_EXPLANATIONS"] = (
+                        "1" if st.session_state.get("enable_shap", True) else "0"
+                    )
+                    os.environ["ASSAY_ADVANCED_MODELS"] = (
+                        "1" if st.session_state.get("advanced_models", True) else "0"
+                    )
+                    run_diag = st.session_state.get("enable_diagnostics", True)
+                    diagnostics_config = {
+                        "check_misalignment": run_diag,
+                        "score_imputations": run_diag,
+                        "monitor_drift": run_diag,
+                    }
+
                     # Run the workflow
                     result = run_workflow(
                         data,
                         target=st.session_state.get("target_column"),
+                        analysis_type=st.session_state.get("analysis_type", "auto"),
+                        diagnostics_config=diagnostics_config,
+                        enrich=st.session_state.get("enable_enrichment", True),
                     )
                     st.session_state.result = result
-                    
+
                     # Auto-save results to output_files/
                     _auto_save_results(result, st.session_state.get("data_name", "analysis"))
-                    
+
+                    # Persist as a project artifact when a project is active
+                    _proj_id = st.session_state.get("active_project_id")
+                    if _proj_id:
+                        _artifact_id = None
+                        try:
+                            from storage.project_store import get_project_store
+                            _artifact_id = get_project_store().add_artifact(
+                                _proj_id,
+                                "analysis_result",
+                                f"Analysis — {st.session_state.get('data_name', 'dataset')}",
+                                payload=json.loads(json.dumps(result, default=str)),
+                                dataset=st.session_state.get("data_name"),
+                            )
+                            st.caption("💾 Saved to project history.")
+                        except Exception as _e:
+                            st.caption(f"Could not save to project: {_e}")
+
+                        # Auto confound tags from quality signals (P2-3)
+                        try:
+                            from orchestration.confound_tags import auto_tags_from_result, get_confound_store
+                            _auto = auto_tags_from_result(result, data)
+                            for _t in _auto:
+                                get_confound_store().add_tag(
+                                    _proj_id, _t["description"],
+                                    domain=st.session_state.get("data_name"),
+                                    artifact_id=_artifact_id,
+                                    severity=_t["severity"],
+                                )
+                            if _auto:
+                                st.caption(f"📌 {len(_auto)} confound tag(s) recorded "
+                                           "from data-quality signals.")
+                        except Exception:
+                            pass
+
                     st.success("✅ Analysis complete!")
                     st.session_state.page = "results"
                     st.rerun()
@@ -536,16 +666,16 @@ def render_results():
     col1, col2, col3, col4 = st.columns(4)
     
     with col1:
-        st.markdown("""
+        st.markdown(f"""
         <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                     padding: 1rem; border-radius: 0.5rem; text-align: center;">
             <h3 style="margin: 0; color: white;">📊 Dataset</h3>
             <p style="font-size: 1.5rem; margin: 0.5rem 0; color: white; font-weight: bold;">
-                {:,} rows
+                {len(data):,} rows
             </p>
-            <p style="margin: 0; color: rgba(255,255,255,0.8);">{} columns</p>
+            <p style="margin: 0; color: rgba(255,255,255,0.8);">{len(data.columns)} columns</p>
         </div>
-        """.format(len(data), len(data.columns)), unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
     
     with col2:
         analysis_type = result.get("analysis_type", "descriptive")
@@ -563,10 +693,19 @@ def render_results():
         """, unsafe_allow_html=True)
     
     with col3:
-        metrics = result.get("metrics", {})
-        score = metrics.get("score") or metrics.get("accuracy") or metrics.get("r2")
+        # WorkflowManager nests metrics per attempt ({"semantic_merge": {...}}),
+        # while the fallback paths return them flat. Flatten one level so the
+        # score card and the metrics table work for both shapes.
+        raw_metrics = result.get("metrics", {}) or {}
+        metrics = {}
+        for key, value in raw_metrics.items():
+            if isinstance(value, dict):
+                metrics.update({k: v for k, v in value.items()
+                                if isinstance(v, (int, float))})
+            elif isinstance(value, (int, float)):
+                metrics[key] = value
+        score = metrics.get("accuracy") or metrics.get("score") or metrics.get("r2")
         score_display = f"{score:.1%}" if score and score <= 1 else (f"{score:.2f}" if score else "N/A")
-        score_color = "#38ef7d" if score and score > 0.7 else ("#ffd93d" if score and score > 0.5 else "#ff6b6b")
         st.markdown(f"""
         <div style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); 
                     padding: 1rem; border-radius: 0.5rem; text-align: center;">
@@ -619,7 +758,7 @@ def render_results():
                 trend_data[date_col] = pd.to_datetime(trend_data[date_col])
                 trend_data = trend_data.sort_values(date_col)
                 st.line_chart(trend_data.set_index(date_col)[value_col])
-            except:
+            except Exception:
                 st.info("Could not create time series chart")
         else:
             # Show correlation or top values
@@ -628,22 +767,30 @@ def render_results():
                 top_col = numeric_cols[0]
                 st.dataframe(data.nlargest(10, top_col)[[top_col]], hide_index=True)
     
-    # Feature importances if available
-    explanations = result.get("model_info", {}).get("explanations", {})
-    fi = explanations.get("feature_importances") or explanations.get("coefficients") or explanations.get("shap_importance")
-    if fi is not None:
-        st.markdown("### 🎯 Feature Importance")
-        try:
-            if isinstance(fi, list) and len(fi) > 0:
-                # Create feature importance chart
-                feature_names = list(data.columns)[:len(fi)]
-                fi_df = pd.DataFrame({
-                    'Feature': feature_names,
-                    'Importance': fi[:len(feature_names)]
-                }).sort_values('Importance', ascending=True).tail(10)
-                st.bar_chart(fi_df.set_index('Feature'))
-        except:
-            st.info("Could not display feature importances")
+    # Feature importance (canonical top-level key, normalized by orchestrate_workflow)
+    st.markdown("### 🎯 Feature Importance")
+    fi = result.get("feature_importance")
+    if isinstance(fi, dict) and fi:
+        import plotly.express as px
+
+        fi_sorted = sorted(fi.items(), key=lambda kv: abs(kv[1]), reverse=True)[:15]
+        # Reverse so the highest-importance bar renders at the top
+        labels = [name for name, _ in fi_sorted][::-1]
+        values = [score for _, score in fi_sorted][::-1]
+        fig = px.bar(
+            x=values,
+            y=labels,
+            orientation="h",
+            labels={"x": "Importance", "y": "Feature"},
+            template="plotly_dark",
+        )
+        fig.update_layout(margin={"l": 10, "r": 10, "t": 10, "b": 10}, height=max(240, 28 * len(labels)))
+        st.plotly_chart(fig, width="stretch")
+    else:
+        st.info(
+            "Feature importance isn't available for this analysis — descriptive "
+            "runs and some model types don't produce importance scores."
+        )
     
     # ========== KEY FINDINGS ==========
     st.markdown("---")
@@ -735,9 +882,60 @@ def render_results():
     
     if not recommendations:
         recommendations.append("✅ **Looking Good!**: Your analysis completed successfully. Explore the visualizations above for insights.")
-    
+
     for rec in recommendations:
         st.info(rec)
+
+    # ========== BUILD PRESENTATION (P2-5, Persuade stage) ==========
+    st.markdown("---")
+    st.markdown("## 🎤 Build Presentation")
+    st.caption("Distill this analysis into a self-contained brief for a specific audience.")
+
+    pres_col1, pres_col2 = st.columns([1, 2])
+    with pres_col1:
+        audience_label = st.selectbox(
+            "Who is the audience?",
+            ["Collaborator", "Decision-maker", "Myself"],
+        )
+    with pres_col2:
+        claim = st.text_input(
+            "What is the core claim?",
+            placeholder="e.g. Rising rates are driving churn in the west region",
+        )
+
+    if claim:
+        try:
+            from reports.presentation_builder import build_presentation
+            _confounds = []
+            try:
+                from orchestration.confound_tags import get_confound_store
+                _pid = st.session_state.get("active_project_id")
+                if _pid:
+                    _confounds = get_confound_store().get_tags(
+                        _pid, domain=st.session_state.get("data_name"), limit=5)
+            except Exception:
+                pass
+            _audience_map = {"Collaborator": "collaborator",
+                             "Decision-maker": "decision_maker",
+                             "Myself": "self"}
+            html_out = build_presentation(
+                result,
+                claim,
+                audience=_audience_map[audience_label],
+                confound_tags=_confounds,
+                data_name=st.session_state.get("data_name", ""),
+                source_ref=f"Assay run {result.get('run_id', '')}",
+            )
+            st.download_button(
+                "📄 Download presentation (HTML)",
+                html_out,
+                file_name="assay_brief.html",
+                mime="text/html",
+            )
+        except Exception as e:
+            st.error(f"Presentation build failed: {e}")
+    else:
+        st.caption("Enter a core claim to generate the brief.")
 
 # ============================================================================
 # CHAT PAGE
@@ -746,10 +944,10 @@ def render_results():
 # (glass-box path ported from v1: plan provenance, artifact saves via
 # cascade_execute, interaction logging, feedback buttons).
 
-def _log_chat_interaction(prompt: str, response: str, success: bool) -> Optional[int]:
+def _log_chat_interaction(prompt: str, response: str, success: bool) -> int | None:
     """Log a chat exchange; returns the interaction id (None if unavailable)."""
     try:
-        from llm_learning.interaction_logger import get_interaction_logger, InteractionType
+        from llm_learning.interaction_logger import InteractionType, get_interaction_logger
         return get_interaction_logger().log(
             prompt=prompt,
             response=str(response)[:1000],
@@ -760,15 +958,41 @@ def _log_chat_interaction(prompt: str, response: str, success: bool) -> Optional
         return None
 
 
-def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
-    """Answer a chat prompt: keyword rung first, then the CascadePlanner."""
+def _chat_respond(prompt: str, data: pd.DataFrame) -> dict[str, Any]:
+    """Answer a chat prompt: confound notes, then keyword rung, then planner."""
+    # Rung 0: manual confound tags (P2-3) — "this may be confounded by X".
+    # Must run before the keyword rung, whose "note/pattern" keywords would
+    # otherwise hijack the message.
+    try:
+        from orchestration.confound_tags import get_confound_store, parse_manual_confound
+        confound_desc = parse_manual_confound(prompt)
+    except Exception:
+        confound_desc = None
+    if confound_desc:
+        proj_id = st.session_state.get("active_project_id")
+        if proj_id:
+            try:
+                get_confound_store().add_tag(
+                    proj_id, confound_desc,
+                    domain=st.session_state.get("data_name"),
+                )
+                content = (f"📌 Noted as a confound on this project: *{confound_desc}*. "
+                           "It will resurface when future analyses touch this data.")
+            except Exception as e:
+                content = f"I couldn't record that confound: {e}"
+        else:
+            content = ("I can record confound notes durably only inside a project — "
+                       "select or create one in the sidebar, then tell me again.")
+        return {"role": "assistant", "content": content, "source": "confound",
+                "interaction_id": _log_chat_interaction(prompt, content, success=True)}
+
     # Rung 1: deterministic keyword responder (no LLM, no planner). Only
     # eligible for FAQ-shaped queries — anything actionable (filter, chart,
     # aggregate, model, ...) must reach the planner, so we gate on the
     # regex-only intent decision.
     keyword_eligible = True
     try:
-        from orchestration import classify_intent_detailed, Intent
+        from orchestration import Intent, classify_intent_detailed
         decision = classify_intent_detailed(prompt, llm_fallback=False)
         keyword_eligible = decision.intent in (Intent.DESCRIBE_DATA, Intent.UNKNOWN)
     except Exception:
@@ -791,7 +1015,24 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
         return {"role": "assistant", "content": content, "source": "error",
                 "interaction_id": None}
 
-    result = cascade_execute(data, prompt)
+    # Persona inference from leading chat turns (ADR-001). Only forwarded when
+    # actually inferred — injecting a zero-signal default would fabricate
+    # context the user never provided.
+    persona = None
+    try:
+        from orchestration.persona import infer_persona
+        user_turns = [m.get("content", "")
+                      for m in st.session_state.get("chat_history", [])
+                      if m.get("role") == "user"][:6]
+        user_turns.append(prompt)
+        inferred = infer_persona(user_turns)
+        if inferred.source != "default":
+            persona = inferred
+    except Exception:
+        pass
+
+    result = cascade_execute(data, prompt,
+                             context={"persona": persona} if persona else None)
 
     if not result.get("success"):
         content = ("I couldn't complete that request. "
@@ -819,6 +1060,20 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
                               "see the results below.")
         payload = output
 
+    # Surface prior confound tags when this project's data has recorded ones
+    confound_context = []
+    try:
+        from orchestration.confound_tags import get_confound_store
+        proj_id = st.session_state.get("active_project_id")
+        if proj_id:
+            confound_context = get_confound_store().get_tags(
+                proj_id, domain=st.session_state.get("data_name"), limit=3)
+    except Exception:
+        confound_context = []
+    if confound_context:
+        notes = "; ".join(t["description"][:140] for t in confound_context[:2])
+        content += f"\n\n📌 *Previously noted in this project: {notes}*"
+
     return {
         "role": "assistant",
         "content": content,
@@ -828,11 +1083,16 @@ def _chat_respond(prompt: str, data: pd.DataFrame) -> Dict[str, Any]:
         "intent": result.get("intent", ""),
         "intent_method": result.get("intent_method", ""),
         "steps": result.get("steps", []),
+        "query": prompt,
+        "persona": result.get("persona"),
+        "dataset": st.session_state.get("data_name"),
+        "confound_tags": confound_context,
+        "success": True,
         "interaction_id": _log_chat_interaction(prompt, content, success=True),
     }
 
 
-def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
+def _render_chat_message(msg: dict[str, Any], idx: int) -> None:
     """Render one chat history entry, with data, provenance, and feedback."""
     role = msg.get("role", "assistant")
     with st.chat_message("user" if role == "user" else "assistant"):
@@ -853,6 +1113,8 @@ def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
             source = msg.get("source", "")
             if source == "keyword":
                 st.caption("via keyword rung (deterministic)")
+            elif source == "confound":
+                st.caption("via confound recorder (knowledge web)")
             elif source == "planner":
                 bits = [f"via planner — source: {msg.get('plan_type') or '?'}"]
                 if msg.get("intent"):
@@ -870,6 +1132,20 @@ def _render_chat_message(msg: Dict[str, Any], idx: int) -> None:
                             if s.get("error"):
                                 st.caption(f"error: {s['error']}")
 
+                # Distill stage (ADR-004): export the run as a Jupyter notebook
+                if steps and msg.get("success"):
+                    try:
+                        from artifacts.notebook_builder import build_notebook
+                        st.download_button(
+                            "📓 Export as notebook",
+                            build_notebook(msg),
+                            file_name="assay_analysis.ipynb",
+                            mime="application/x-ipynb+json",
+                            key=f"nb_{idx}",
+                        )
+                    except Exception as e:
+                        st.caption(f"Notebook export unavailable: {e}")
+
             # Feedback buttons (thumbs up/down -> InteractionLogger rating)
             interaction_id = msg.get("interaction_id")
             if interaction_id:
@@ -885,7 +1161,48 @@ def render_chat():
     st.markdown("# 💬 Chat with Your Data")
 
     if st.session_state.data is None:
-        st.warning("⚠️ No data loaded. Please upload a file first to chat about it.")
+        # Mine stage (P2-4): no data yet — suggest public data sources
+        st.info("No data loaded yet. Describe what you're investigating and "
+                "I'll suggest public data sources — or upload a CSV from the sidebar.")
+        no_data_q = st.chat_input("What are you investigating? (e.g. 'unemployment rate trends')")
+        if no_data_q:
+            st.session_state.pending_connector_query = no_data_q
+        pending = st.session_state.get("pending_connector_query")
+        if pending:
+            try:
+                from connectors.registry import get_connector_registry
+                from orchestration.persona import infer_persona
+                persona = infer_persona([pending])
+                registry = get_connector_registry()
+                suggestions = registry.suggest(persona, pending)
+                datasets = registry.search(pending, limit=5)
+            except Exception as e:
+                suggestions, datasets = [], []
+                st.error(f"Connector registry unavailable: {e}")
+
+            if not suggestions and not datasets:
+                st.warning("I couldn't map that to a known public data source. "
+                           "Try economic or demographic terms, or upload a CSV.")
+            else:
+                st.markdown(f"*Your question:* **{pending}**")
+                for sugg in suggestions:
+                    st.markdown(f"**{sugg.name}** — {sugg.reason}")
+                for ds in datasets:
+                    ds_col1, ds_col2 = st.columns([4, 1])
+                    ds_col1.markdown(
+                        f"`{ds.dataset_id}` — **{ds.name}** ({ds.frequency})  \n"
+                        f"{ds.description[:100]}"
+                    )
+                    if ds_col2.button("Fetch", key=f"fetch_{ds.dataset_id}"):
+                        try:
+                            fetched = registry.fetch(ds.dataset_id)
+                            st.session_state.data = fetched
+                            st.session_state.data_name = ds.name
+                            st.session_state.pending_connector_query = None
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Fetch failed: {e} — is the API key set "
+                                     "(e.g. FRED_API_KEY)?")
         if st.button("← Go to Home"):
             st.session_state.page = "home"
             st.rerun()
@@ -941,7 +1258,7 @@ def render_chat():
             st.rerun()
 
 
-def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
+def _keyword_chat_response(question: str, data: pd.DataFrame) -> str | None:
     """Deterministic first rung: answer FAQ-shaped questions via keyword rules.
 
     Returns None when no rule matches, so the caller falls through to the
@@ -955,7 +1272,7 @@ def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
         missing = missing[missing > 0]
         if len(missing) == 0:
             return "Great news! Your data has no missing values."
-        return f"Here are the columns with missing values:\n\n" + "\n".join(
+        return "Here are the columns with missing values:\n\n" + "\n".join(
             f"- **{col}**: {count:,} missing ({count/len(data)*100:.1f}%)"
             for col, count in missing.items()
         )
@@ -1076,43 +1393,131 @@ def _keyword_chat_response(question: str, data: pd.DataFrame) -> Optional[str]:
 # ============================================================================
 def render_settings():
     st.markdown("# ⚙️ Settings")
-    
+
+
+    st.markdown(f"**Status:** {llm_status_badge()}")
+    st.caption(
+        "Without an LLM, Assay still runs the full deterministic pipeline "
+        "(profiling, modeling, charts). LLM features — natural-language "
+        "answers, generated analysis code, business summaries — need one."
+    )
+    st.markdown("---")
     st.markdown("### 🤖 LLM Configuration")
-    
-    col1, col2 = st.columns(2)
-    with col1:
-        st.checkbox("Enable Local LLM", value=os.getenv("ENABLE_LOCAL_LLM", "").lower() == "true")
-        st.checkbox("Auto-download LLM Model", value=os.getenv("AUTO_DOWNLOAD_LLM", "").lower() == "true")
-    
-    with col2:
-        st.checkbox("Enable SHAP Explanations", value=True)
-        st.checkbox("Enable Prometheus Metrics", value=os.getenv("ENABLE_PROMETHEUS", "").lower() == "true")
-    
+
+    _MODES = ["Local model (GGUF)", "Bring your own key", "No LLM"]
+    mode = st.radio("LLM mode", _MODES, key="llm_mode",
+                    horizontal=True)
+
+    # "No LLM" is an explicit, honest opt-out enforced in llm_interface
+    os.environ["ASSAY_DISABLE_LLM"] = "1" if mode == "No LLM" else "0"
+
+    try:
+        from llm_manager.registry import get_registry
+        registry = get_registry()
+    except Exception as e:
+        st.error(f"LLM registry unavailable: {e}")
+        registry = None
+
+    if mode == "Local model (GGUF)" and registry is not None:
+        local_models = registry.get_local_models()
+        active = registry.get_active_model()
+        if local_models:
+            names = [m.name for m in local_models]
+            default_idx = next(
+                (i for i, m in enumerate(local_models) if active and m.id == active.id), 0
+            )
+            chosen = st.selectbox("Local model", names, index=default_idx)
+            chosen_model = local_models[names.index(chosen)]
+            st.caption(
+                f"Context window: {chosen_model.context_length:,} tokens"
+                + (f" · {chosen_model.size_gb:.1f} GB" if chosen_model.size_gb else "")
+            )
+            if st.button("Use this model"):
+                if registry.set_active_model(chosen_model.id):
+                    st.success(f"Active model: {chosen_model.name}")
+                else:
+                    st.error("Could not activate model — see logs.")
+        else:
+            st.info("No local GGUF models found. Drop a .gguf file in "
+                    "`adm/llm_backends/local_model/` or rescan.")
+        if st.button("🔄 Rescan local models"):
+            found = registry.scan_local_models()
+            st.success(f"Scan complete — {found} model(s) registered.")
+            st.rerun()
+
+    elif mode == "Bring your own key" and registry is not None:
+        st.caption("Keys are held in this session's environment only — they are "
+                   "not written to disk or logged.")
+        key_col1, key_col2 = st.columns(2)
+        with key_col1:
+            openai_key = st.text_input("OpenAI API key", type="password", key="byok_openai")
+            if openai_key:
+                os.environ["OPENAI_API_KEY"] = openai_key
+        with key_col2:
+            anthropic_key = st.text_input("Anthropic API key", type="password", key="byok_anthropic")
+            if anthropic_key:
+                os.environ["ANTHROPIC_API_KEY"] = anthropic_key
+
+        cloud_models = registry.get_cloud_models() + registry.get_ollama_models()
+        if cloud_models:
+            active = registry.get_active_model()
+            names = [m.name for m in cloud_models]
+            default_idx = next(
+                (i for i, m in enumerate(cloud_models) if active and m.id == active.id), 0
+            )
+            chosen = st.selectbox("Provider model", names, index=default_idx)
+            chosen_model = cloud_models[names.index(chosen)]
+            if st.button("Use this model"):
+                if registry.set_active_model(chosen_model.id):
+                    st.success(f"Active model: {chosen_model.name}")
+                else:
+                    st.error("Could not activate model — see logs.")
+
+        if st.button("🔌 Test connection"):
+            with st.spinner("Testing..."):
+                try:
+                    from llm_manager.llm_interface import get_llm_completion
+                    reply = get_llm_completion(
+                        "Reply with exactly: OK", max_tokens=5, temperature=0.0
+                    )
+                    if reply.strip():
+                        st.success(f"Connection works — model replied: {reply.strip()[:40]}")
+                    else:
+                        st.error("No response. Check the key, model selection, and network.")
+                except Exception as e:
+                    st.error(f"Connection failed: {e}")
+
+    elif mode == "No LLM":
+        st.info(
+            "LLM features are off. Unavailable until re-enabled: chat "
+            "natural-language answers, LLM plan fallback for novel queries, "
+            "generated analysis code, and business summaries. Everything "
+            "deterministic keeps working."
+        )
+
     st.markdown("---")
-    
-    st.markdown("### 📊 Analysis Settings")
-    
-    st.slider("Max rows for first pass", 1000, 100000, 25000, step=1000)
-    st.slider("Model time budget (seconds)", 10, 300, 60, step=10)
-    
+
+    st.markdown("### 📊 Current Analysis Configuration")
+    st.caption("Set per-run in Analyze → Configure → Advanced Options. "
+               "Values below are environment-derived defaults.")
+    from config import MAX_FEATURES_FIRST_PASS, MAX_ROWS_FIRST_PASS
+    cfg_col1, cfg_col2, cfg_col3 = st.columns(3)
+    cfg_col1.metric("Max rows (first pass)", f"{MAX_ROWS_FIRST_PASS:,}")
+    cfg_col2.metric("Max features (first pass)", f"{MAX_FEATURES_FIRST_PASS:,}")
+    cfg_col3.metric("Local data dir", os.getenv("LOCAL_DATA_DIR", "local_data"))
+
     st.markdown("---")
-    
-    st.markdown("### 📁 Data Directories")
-    st.text_input("Local Data Directory", value=os.getenv("LOCAL_DATA_DIR", "local_data"))
-    st.text_input("Log Directory", value=os.getenv("LOG_DIR", "logs"))
-    
-    st.markdown("---")
-    
+
     st.markdown("### ℹ️ About")
     st.info("""
     **Assay Analytics** v1.0
-    
+
     An AI-powered data analysis platform featuring:
     - Automatic model selection
     - Semantic data enrichment
     - Local LLM integration
     - SHAP explanations
-    
+
     Built with Streamlit, scikit-learn, and ❤️
     """)
 

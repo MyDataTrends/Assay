@@ -1,6 +1,6 @@
 import json
 
-from storage.local_backend import log_run_metadata, load_run_metadata
+from storage.local_backend import load_run_metadata, log_run_metadata
 
 
 def test_log_and_load_run_metadata(tmp_path, monkeypatch):

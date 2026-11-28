@@ -13,8 +13,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from agents.base import AgentConfig, Priority, TriggerType
-from agents.support import SupportAgent, FAQ_PATH, HIGH_CONFIDENCE, LOW_CONFIDENCE
-
+from agents.support import FAQ_PATH, HIGH_CONFIDENCE, LOW_CONFIDENCE, SupportAgent
 
 # ── Fixtures ──────────────────────────────────────────────────────────
 
@@ -102,7 +101,7 @@ class TestSearchVectorStore:
     def test_returns_zero_on_exception(self, agent):
         with patch("learning.vector_store.VectorStore") as MockVS:
             MockVS.return_value.search.side_effect = RuntimeError("db error")
-            text, score = agent._search_vector_store("something")
+            _text, score = agent._search_vector_store("something")
         assert score == 0.0
 
     def test_returns_result_when_available(self, agent):
